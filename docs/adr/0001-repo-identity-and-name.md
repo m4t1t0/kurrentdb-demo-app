@@ -1,6 +1,6 @@
 # Repo identity, name, and relationship to kurrentdb-php
 
-**Status: PROPOSED (for discussion — 2026-12-17)**
+**Status: ACCEPTED (2026-12-17 — name decided: `kurrentdb-demo-app`)**
 
 This repo is the demo layer the client product spec pointed at:
 *"EventSauce/FrankenPHP demo app — DECIDED 2026-12-17: its own repository
@@ -36,6 +36,10 @@ is accurate, and the two `kurrentdb-demo` references in the client repo get
 a one-word amendment if this ADR is accepted. Whichever name wins, the
 client repo's spec/handoff references are updated in the same session so
 the lineage stays traceable (CODING_STANDARDS rule 17 spirit, carried over).
+
+**Accepted 2026-12-17** — `kurrentdb-demo-app` it is; the two references in
+`kurrentdb-php/docs/product-spec.md` and `kurrentdb-php-client-handoff.md`
+§6 were amended in the same session.
 
 ## Ownership, visibility, license
 
