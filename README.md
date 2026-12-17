@@ -13,7 +13,7 @@ from Packagist — the end-user consumability signal for the
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](docs/adr/0001-repo-identity-and-name.md) | repo name (`kurrentdb-demo-app` vs the spec's `kurrentdb-demo`), public + MIT | **accepted** (2026-12-17; client-repo spec/handoff references updated) |
-| [0002](docs/adr/0002-eventsauce-centric-v1-scope.md) | EventSauce-centric v1 (a `KurrentDbMessageRepository` adapter), overriding the spec's "client-direct v1 / EventSauce v2" scoping | proposed |
+| [0002](docs/adr/0002-eventsauce-centric-v1-scope.md) | EventSauce-centric v1 (a `KurrentDbMessageRepository` adapter), overriding the spec's "client-direct v1 / EventSauce v2" scoping | **accepted** (2026-12-17; client-repo spec/handoff scope amended) |
 | [0003](docs/adr/0003-frankenphp-worker-laravel-octane.md) | Laravel 12 + Octane as the app skeleton on FrankenPHP worker mode (alternatives: Symfony, framework-less) | proposed |
 | [0004](docs/adr/0004-demo-domain-and-flows.md) | the orders domain — command→events, replay read, subscription-driven projection, worker-shutdown `close()` | proposed |
 | [0005](docs/adr/0005-quality-tooling-and-ci.md) | PHPStan level max, Rector dry-run at PHP 8.5, PHPUnit, digest-pinned compose + CI — the kurrentdb-php bar, adapted | proposed |

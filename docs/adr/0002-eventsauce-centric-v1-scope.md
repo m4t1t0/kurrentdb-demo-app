@@ -1,6 +1,7 @@
 # EventSauce in v1 — the demo is EventSauce-centric, not client-direct
 
-**Status: PROPOSED (for discussion — 2026-12-17)**
+**Status: ACCEPTED (2026-12-17) — scope and open points A, B, C all
+decided with the recommended options**
 
 ## The conflict this ADR resolves
 
@@ -16,7 +17,7 @@ adapter-gating rule (*"Adapters (EventSauce / Ecotone): started only after
 the client API has stabilized"*) is now satisfied — the API surface is
 frozen and tagged. The blocker the rule guarded against is gone.
 
-## Options considered
+## Scope options considered
 
 1. **Follow the spec as written** — v1 is client-direct; EventSauce waits
    for a v2 milestone in this same repo. REJECTED as the v1 shape: it
@@ -26,50 +27,85 @@ frozen and tagged. The blocker the rule guarded against is gone.
    KurrentDB storage is provided by a `KurrentDbMessageRepository`
    implementing EventSauce's `MessageRepository` contract on top of
    `m4t1t0/kurrentdb-client`. CHOSEN.
-3. **Both layers shipped in v1** — the EventSauce app of option 2 PLUS a
-   raw-client endpoint mirroring the upstream quickstart for side-by-side
-   comparison. KEPT as an optional add-on, explicitly cut if it bloats the
-   demo: the upstream quickstart already fills the raw-client teaching
-   role, and this repo should not duplicate it by default.
+3. **Both layers shipped in v1** — option 2 PLUS a raw-client endpoint
+   mirroring the upstream quickstart. KEPT as an optional add-on, cut if it
+   bloats the demo: the upstream quickstart already fills the raw-client
+   teaching role.
 
-## Decision (recommended)
+## What the adapter must actually do (verified against EventSauce `main`)
 
-Option 2. The demo's centerpiece is the adapter: an EventSauce
-`MessageRepository` backed by KurrentDB streams, proving the published
-client is consumable by a real event-sourcing stack end user.
+EventSauce's `MessageRepository` has **four** methods. Each maps onto the
+frozen `KurrentClientInterface` as follows:
 
-### The adapter design (sketch to react to)
+| EventSauce | KurrentDB client | Notes |
+|---|---|---|
+| `persist(Message ...$messages)` | `append()` once per stream | grouped by `__aggregate_root_id`; headers serialized into the event's **metadata bytes** |
+| `retrieveAll(AggregateRootId)` | `reader()` (lazy) | headers rebuilt from metadata, payload deserialized |
+| `retrieveAllAfterVersion($id, $version)` | `reader()` from a revision | 1-based EventSauce version ↔ 0-based KurrentDB revision |
+| `paginate(PaginationCursor)` | `readAllEvents()` on `$all` | the cursor encodes a KurrentDB `Position` |
 
-- **Stream per aggregate**: `orders-<aggregate-root-id>` — EventSauce's
-  per-aggregate model maps 1:1 onto KurrentDB streams.
-- **Persist**: one KurrentDB `append()` per EventSauce `persist()` call,
-  events as `EventData::json(type, payload)` with the EventSauce message
-  header (eventId, recordedAt, aggregate version) in the event **metadata
-  bytes**, and `ExpectedStreamState` = the exact expected aggregate version
-  (or `NoStream` at version 0) — EventSauce's optimistic concurrency and
-  KurrentDB's expected-state guard become the same mechanism.
-- **Retrieve**: `retrieveAll` / `retrieveAfterVersion` map to
-  `readAll()` (eager) returning `ResolvedEvent`s upcast back into
-  EventSauce `Message`s.
-- **Why the blocking surface fits**: the shipped client API is blocking
-  (one Revolt suspension per call, ADR-0011 upstream). EventSauce is a
-  synchronous library. Inside a FrankenPHP worker each request runs on its
-  own fiber, so the blocking suspension is per-request isolated — no
-  cross-request interference, and no async surface needed.
-- Message-repository **upcasting** and code generation use EventSauce's
-  stock packages unchanged.
+Facts that constrain the design:
 
-### Where the adapter ships
+- **Versions.** EventSauce message headers carry a 1-based
+  `__aggregate_root_version`; KurrentDB revisions are 0-based. A batch
+  whose first message is version *v* appends with
+  `ExpectedStreamState` = exact revision *v − 1* (or `NoStream` when
+  *v* = 1). EventSauce's optimistic concurrency and KurrentDB's
+  expected-state guard are the same mechanism.
+- **No core retry.** `EventSourcedAggregateRootRepository::persistEvents`
+  stamps headers and calls `persist()` once. Conflict handling is the
+  repository's job: a `WrongExpectedVersionException` must surface as
+  EventSauce's `UnableToPersistMessages`.
+- **One stream per aggregate.** Stream name derives from the
+  `__aggregate_root_type` + `__aggregate_root_id` headers.
+- **`paginate` sees system events.** The client deliberately does not hide
+  `$`-prefixed streams (upstream CODING_STANDARDS rule 6), so the adapter
+  filters non-application events itself (client server-side `$all` filter).
+- **The blocking surface fits.** The client API is blocking (one Revolt
+  suspension per call, upstream ADR-0011); EventSauce is synchronous;
+  inside a FrankenPHP worker each request runs on its own fiber.
 
-**In this repo, under the app's `src/`, as application code** — extraction
-into a dedicated Packagist package (`m4t1t0/kurrentdb-eventsauce`) is a
-follow-up decision deferred until the demo proves the design. This keeps
-the spec's adapter-gating spirit (prove it in an app first) while
-permitting the work now that v1.0.0 exists.
+## Decisions on the finer points
+
+### A. Multi-aggregate `persist()` is not atomic — ALLOWED, DOCUMENTED
+
+`persist()` may receive messages for several aggregates. KurrentDB has no
+cross-stream transaction, so after grouping, stream A can succeed while
+stream B fails — leaving a partial write.
+
+- **A1 (DECIDED):** group and append per stream in a deterministic
+  order; document the non-atomicity prominently; the demo's commands
+  touch one aggregate each. A failed batch surfaces as
+  `UnableToPersistMessages` naming the streams that did land.
+- **A2:** reject multi-aggregate batches up front with a clear exception —
+  REJECTED: disables a legitimate EventSauce usage (process managers).
+- **A3:** compensate on failure — REJECTED: KurrentDB deletes are not a
+  rollback and would race live readers.
+
+### B. Payload serialization — JSON
+
+- **B1 (DECIDED):** JSON payloads with public-readonly-property event
+  classes — events are readable in the KurrentDB UI, which is a large part
+  of a demo's value.
+- **B2:** stock PHP `serialize()` — REJECTED: payloads opaque in the
+  database.
+
+### C. Where the adapter ships — IN THIS REPO
+
+- **C1 (DECIDED):** in this repo under the app's `src/` as application
+  code; extraction into a Packagist package (`m4t1t0/kurrentdb-eventsauce`)
+  stays a separate later decision, once the demo has proved the design.
+- **C2:** publish it as a package from day one — REJECTED: premature, the
+  contract (stream naming, header layout, cursor format) is still being
+  discovered.
 
 ## Consequences
 
-- The client spec's *"v1 scope: the client used directly"* line gets
-  amended when this ADR is accepted (one sentence, same session).
-- v2 candidates that stay v2: the published adapter package, Ecotone/prooph
-  adapters, an async (Revolt-native) EventSauce consumer.
+- The client spec's *"v1 scope: the client used directly"* line is amended
+  when this ADR is accepted. *(Done 2026-12-17: `kurrentdb-php/docs/product-spec.md`
+  §Test-project growth layers and the handoff §6 now state the
+  EventSauce-adapter scope.)*
+- The adapter gets acceptance tests against a real KurrentDB in Docker
+  before its implementation is finished (ADR-0005).
+- Still v2 candidates: a published adapter package, Ecotone/prooph
+  adapters, an async (Revolt-native) consumer.
