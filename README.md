@@ -15,7 +15,7 @@ from Packagist — the end-user consumability signal for the
 | [0001](docs/adr/0001-repo-identity-and-name.md) | repo name (`kurrentdb-demo-app` vs the spec's `kurrentdb-demo`), public + MIT | **accepted** (2026-12-17; client-repo spec/handoff references updated) |
 | [0002](docs/adr/0002-eventsauce-centric-v1-scope.md) | EventSauce-centric v1 (a `KurrentDbMessageRepository` adapter), overriding the spec's "client-direct v1 / EventSauce v2" scoping | **accepted** (2026-12-17; client-repo spec/handoff scope amended) |
 | [0003](docs/adr/0003-frankenphp-worker-symfony-runtime.md) | Symfony on Symfony Runtime as the app skeleton on FrankenPHP worker mode; separate client per web worker and per subscription consumer | **accepted** (2026-12-17; topology section flagged for a glance) |
-| [0004](docs/adr/0004-demo-domain-and-flows.md) | the orders domain — command→events, replay read, read-model list, a separate projection consumer process | revised, proposed |
+| [0004](docs/adr/0004-demo-domain-and-flows.md) | the orders domain — command→events, replay read, read-model list (Doctrine + PostgreSQL), a separate projection consumer process | **accepted** (2026-12-17; projection scope settled when the consumer is built) |
 | [0005](docs/adr/0005-quality-tooling-and-ci.md) | PHPStan level max, Rector dry-run at PHP 8.5, PHPUnit, worker-mode acceptance tests, digest-pinned compose + CI — the kurrentdb-php bar, adapted | revised, proposed |
 
 ## Planned shape (pending the ADRs)

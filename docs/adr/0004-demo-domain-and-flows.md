@@ -1,7 +1,8 @@
 # Demo domain and flows: the orders lifecycle
 
-**Status: PROPOSED (revised 2026-12-17 after ADR-0002/0003 — pending the
-owner's review)**
+**Status: ACCEPTED (2026-12-17) with the owner's amendment: read-model
+storage is Doctrine ORM + PostgreSQL. The projection-scope point at the
+end stays open until the consumer is built.**
 
 ## Decision (recommended)
 
@@ -46,9 +47,17 @@ Consequences of the accepted ADRs for the domain code:
 
 ## Read-model storage
 
-Deliberately boring: **Doctrine ORM + SQLite** — what the Symfony skeleton
-provides. The demo's variable is KurrentDB, not the read store; a second
-exotic store would dilute it.
+Deliberately boring: **Doctrine ORM + PostgreSQL** (owner's choice,
+2026-12-17 — replacing the SQLite first proposed). Doctrine is what the
+Symfony skeleton provides; PostgreSQL is a real server-backed database,
+so the read model sits behind the same kind of network boundary as
+KurrentDB itself. The demo's variable stays KurrentDB: the read model uses
+one plain table and no PostgreSQL-specific features.
+
+What this adds to the harness (ADR-0005): a `postgres` service on the
+compose network, digest-pinned like the other images, with a named volume
+that `make reset` wipes along with the KurrentDB data. It is not published
+to the host by default.
 
 ## Open point
 

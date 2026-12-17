@@ -40,8 +40,12 @@ for an application (not a published package):
 - **docker-compose harness**: `frankenphp` (digest-pinned 8.5 image, the
   application runtime itself — not a separate CLI image like upstream) +
   `kurrentdb` (the same digest-pinned image and insecure-mode command the
-  upstream harness uses) + a Makefile in the upstream style
+  upstream harness uses) + `postgres` for the read model (ADR-0004,
+  digest-pinned as well) + a Makefile in the upstream style
   (`up` / `install` / `test` / `stan` / `rector` / `down` / `reset` / `wipe`).
+  `make wipe` clears KurrentDB only; `make reset` clears both stores.
+  CI starts this same compose stack, so PostgreSQL needs no separate
+  service definition there.
 - **CI (GitHub Actions)**: single PHP leg (8.5 — the runtime pins it, no
   8.4 matrix leg), KurrentDB latest + previous LTS legs kept; images
   digest-pinned, actions pinned by SHA — the upstream CI's supply-chain
