@@ -1,0 +1,38 @@
+# kurrentdb-demo-app
+
+A demo application for **KurrentDB** built on **FrankenPHP (PHP 8.5, worker
+mode)** and **EventSauce**, consuming the published pure-PHP client
+[`m4t1t0/kurrentdb-client`](https://packagist.org/packages/m4t1t0/kurrentdb-client)
+from Packagist — the end-user consumability signal for the
+[kurrentdb-php](https://github.com/m4t1t0/kurrentdb-php) client.
+
+> 🚧 **Status: ADRs pending discussion.** The demo's open decisions are
+> recorded as proposed ADRs in [`docs/adr/`](docs/adr/) — nothing below is
+> built until they are accepted:
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](docs/adr/0001-repo-identity-and-name.md) | repo name (`kurrentdb-demo-app` vs the spec's `kurrentdb-demo`), public + MIT | proposed |
+| [0002](docs/adr/0002-eventsauce-centric-v1-scope.md) | EventSauce-centric v1 (a `KurrentDbMessageRepository` adapter), overriding the spec's "client-direct v1 / EventSauce v2" scoping | proposed |
+| [0003](docs/adr/0003-frankenphp-worker-laravel-octane.md) | Laravel 12 + Octane as the app skeleton on FrankenPHP worker mode (alternatives: Symfony, framework-less) | proposed |
+| [0004](docs/adr/0004-demo-domain-and-flows.md) | the orders domain — command→events, replay read, subscription-driven projection, worker-shutdown `close()` | proposed |
+| [0005](docs/adr/0005-quality-tooling-and-ci.md) | PHPStan level max, Rector dry-run at PHP 8.5, PHPUnit, digest-pinned compose + CI — the kurrentdb-php bar, adapted | proposed |
+
+## Planned shape (pending the ADRs)
+
+```
+composer require m4t1t0/kurrentdb-client ^1.0 eventsauce/eventsauce
+runtime:  dunglas/frankenphp 1.14 (PHP 8.5, worker mode) — no custom xcaddy
+storage:  one KurrentDB stream per aggregate, EventSauce MessageRepository
+          adapter on the client's blocking surface
+quality:  PHPStan (max) · Rector (PHP 8.5) · PHPUnit · GH Actions CI
+```
+
+## Background
+
+The kurrentdb-php client repo decided on 2026-12-17 that its demo layer
+becomes a separate repository — this one — after the client reached v1.0.0
+with a frozen, tagged interface. Background lives there:
+[product spec](https://github.com/m4t1t0/kurrentdb-php/blob/main/docs/product-spec.md)
+(§Test-project growth layers),
+[ADR-0001…0011](https://github.com/m4t1t0/kurrentdb-php/tree/main/docs/adr).
