@@ -62,8 +62,9 @@ Facts that constrain the design:
   `$`-prefixed streams (upstream CODING_STANDARDS rule 6), so the adapter
   filters non-application events itself (client server-side `$all` filter).
 - **The blocking surface fits.** The client API is blocking (one Revolt
-  suspension per call, upstream ADR-0011); EventSauce is synchronous;
-  inside a FrankenPHP worker each request runs on its own fiber.
+  suspension per call, upstream ADR-0011); EventSauce is synchronous.
+  Reuse of one client across requests inside a FrankenPHP worker is an
+  assumption the demo verifies by acceptance test (ADR-0003).
 
 ## Decisions on the finer points
 
