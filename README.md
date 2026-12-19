@@ -6,9 +6,9 @@ mode)** and **EventSauce**, consuming the published pure-PHP client
 from Packagist — the end-user consumability signal for the
 [kurrentdb-php](https://github.com/m4t1t0/kurrentdb-php) client.
 
-> 🚧 **Status: ADRs pending discussion.** The demo's open decisions are
-> recorded as proposed ADRs in [`docs/adr/`](docs/adr/) — nothing below is
-> built until they are accepted:
+> 🚧 **Status: decisions made, implementation not started.** All five ADRs
+> in [`docs/adr/`](docs/adr/) are accepted; the work is laid out in the
+> [implementation plan](docs/implementation-plan.md):
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -18,7 +18,7 @@ from Packagist — the end-user consumability signal for the
 | [0004](docs/adr/0004-demo-domain-and-flows.md) | the orders domain — command→events, replay read, read-model list (Doctrine + PostgreSQL), a separate projection consumer process | **accepted** (2026-12-17; projection scope settled when the consumer is built) |
 | [0005](docs/adr/0005-quality-tooling-and-ci.md) | PHPStan max with the Symfony extension, Rector dry-run at PHP 8.5, Symfony test pack, test-first scoped to the adapter, worker-mode tests, digest-pinned compose + CI — the kurrentdb-php bar, adapted | **accepted** (2026-12-19) |
 
-## Planned shape (pending the ADRs)
+## Planned shape (per the ADRs)
 
 ```
 composer require m4t1t0/kurrentdb-client ^1.0 eventsauce/eventsauce

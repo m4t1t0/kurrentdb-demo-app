@@ -1,0 +1,229 @@
+# Implementation plan — kurrentdb-demo-app
+
+**Status: proposed 2026-12-19.** Built from the five accepted ADRs
+([0001](adr/0001-repo-identity-and-name.md) …
+[0005](adr/0005-quality-tooling-and-ci.md)). Steps are ordered so each one
+ends with a verifiable state; tasks are commit-sized, one artifact type per
+commit (Conventional Commits, scoped).
+
+## Ground rules (from the ADRs, apply throughout)
+
+- The client comes from **Packagist only**: `m4t1t0/kurrentdb-client ^1.0`.
+  No path repositories. Bugs found here are reported upstream and fixed
+  there, then consumed by version bump.
+- **Acceptance-test-first for the adapter** (ADR-0005): step 4's tests are
+  written and seen failing before step 5 implements anything.
+- **Every first-party class clean at PHPStan max** from its first commit;
+  Rector dry-run produces no diff.
+- **Images digest-pinned, actions pinned by SHA**, in compose and CI.
+- **Fresh stream names per test** (upstream CODING_STANDARDS rule 15) so
+  suites re-run against a live server without cleanup.
+
+## Step 0 — Pre-flight verifications (no code committed)
+
+Short probes; each answers a question the plan depends on. Results are
+noted in the relevant ADR as a one-line amendment.
+
+- [ ] 0.1 Is `pdo_pgsql` present in the FrankenPHP PHP 8.5 image? If not,
+      the app image needs a build step (ADR-0004 note).
+- [ ] 0.2 Does Symfony Runtime detect FrankenPHP worker mode on the
+      installed version without `runtime/frankenphp-symfony`? (ADR-0003)
+- [ ] 0.3 Does the current Symfony 8.x release install on PHP 8.5 with
+      Doctrine ORM + PostgreSQL? Record the resolved versions.
+- [ ] 0.4 Does EventSauce install on PHP 8.5, and can its
+      `ObjectMapperPayloadSerializer` produce JSON for
+      public-readonly-property events? Confirm the object-mapper package
+      and that the JSON is what lands in the KurrentDB UI.
+- [ ] 0.5 Find a usable `PaginationCursor` implementation, or confirm the
+      demo must write its own (it encodes a KurrentDB `Position`).
+- [ ] 0.6 Record the image digests: FrankenPHP PHP 8.5 and PostgreSQL;
+      KurrentDB reuses the upstream harness digests (latest + LTS).
+
+**Done when:** every question has a recorded answer.
+
+## Step 1 — Repository and Symfony skeleton
+
+- [ ] 1.1 Create the public repo `m4t1t0/kurrentdb-demo-app`, add the
+      remote (ADR-0001).
+- [ ] 1.2 Add the MIT `LICENSE`, matching the client's copyright line.
+- [ ] 1.3 Scaffold the Symfony skeleton in a temporary directory and move
+      it into the repo root, keeping `docs/`, `README.md` and `.gitignore`.
+- [ ] 1.4 `composer require` the runtime and app dependencies:
+      `m4t1t0/kurrentdb-client`, `eventsauce/eventsauce`, the object
+      mapper from 0.4, the Doctrine ORM pack with `pdo_pgsql` support.
+- [ ] 1.5 `composer require --dev` the tooling: `phpstan/phpstan`,
+      `phpstan/phpstan-symfony`, `rector/rector`, `symfony/test-pack`.
+- [ ] 1.6 Commit `composer.lock` (ADR-0005) and push the first commit.
+
+**Done when:** `composer install` succeeds and the skeleton answers a
+request in the harness.
+
+## Step 2 — Docker harness
+
+- [ ] 2.1 `Dockerfile` for the app: `FROM` the digest-pinned FrankenPHP
+      PHP 8.5 image, adding the PostgreSQL driver only if 0.1 says it is
+      missing.
+- [ ] 2.2 `Caddyfile` with the worker-mode entry point.
+- [ ] 2.3 `docker-compose.yml`: `frankenphp` (app), `kurrentdb` (upstream's
+      image, insecure mode, host-published on localhost only) and
+      `postgres` (named volume, not published to the host).
+- [ ] 2.4 `.env.example` with the KurrentDB URI and database settings; no
+      real credentials committed.
+- [ ] 2.5 `Makefile` in the upstream style: `up`, `install`, `test`,
+      `stan`, `rector`, `down`, `reset` (both stores), `wipe` (KurrentDB
+      only).
+
+**Done when:** `make up` brings all three services healthy and the app
+answers over HTTP.
+
+## Step 3 — Quality gates and CI
+
+- [ ] 3.1 `phpstan.neon.dist`: level max, the Symfony extension, paths
+      `src/`, `tests/`, `config/`, `public/index.php`; `var/` excluded.
+- [ ] 3.2 `rector.php`: `DEAD_CODE`, `TYPE_DECLARATION`, the version set
+      at `PhpVersion::PHP_85`; paths `src/`, `tests/`, `config/`.
+- [ ] 3.3 PHPUnit config through the Symfony PHPUnit bridge; first-party
+      deprecations fail the suite, framework-internal ones are tolerated.
+- [ ] 3.4 `.github/workflows/ci.yml`: compose stack as in CI, health waits
+      for KurrentDB and PostgreSQL, static analysis once, tests on both
+      KurrentDB legs (latest + LTS), actions pinned by SHA.
+- [ ] 3.5 Push and confirm CI is green on the empty skeleton.
+
+**Done when:** `make stan`, `make rector` and `make test` pass locally and
+in CI.
+
+## Step 4 — Adapter acceptance tests (written first)
+
+All against the real KurrentDB in the harness. The class under test,
+`KurrentDbMessageRepository`, does not exist yet, so the suite is seen
+failing before step 5 begins.
+
+- [ ] 4.1 `persist()` of one aggregate's events creates one stream, with
+      revisions 0..n−1 and one event per message.
+- [ ] 4.2 Headers survive the round trip: event id, event type, time of
+      recording, aggregate root id, aggregate root type, aggregate version.
+- [ ] 4.3 Payloads are stored as JSON and deserialize back to the original
+      event objects.
+- [ ] 4.4 A `persist()` against a stale version throws
+      `UnableToPersistMessages`.
+- [ ] 4.5 A `persist()` spanning two aggregates writes two streams.
+- [ ] 4.6 Re-persisting the same event id does not duplicate the event.
+- [ ] 4.7 `retrieveAll()` returns the aggregate's messages in order.
+- [ ] 4.8 `retrieveAllAfterVersion()` returns only later versions.
+- [ ] 4.9 `paginate()` yields only this application's events (no
+      `$`-prefixed streams) and resumes from a cursor.
+
+**Done when:** the suite runs and fails only because the adapter is missing.
+
+## Step 5 — Adapter implementation
+
+- [ ] 5.1 `KurrentDbMessageRepository` implementing EventSauce's
+      `MessageRepository` (all four methods).
+- [ ] 5.2 A message codec: headers to and from the KurrentDB event
+      metadata; the EventSauce event id passed as the KurrentDB event id.
+- [ ] 5.3 Stream naming from the aggregate root type and id.
+- [ ] 5.4 Expected-state mapping: version *v* appends against revision
+      *v − 1*, or `NoStream` when *v* = 1; `WrongExpectedVersionException`
+      becomes `UnableToPersistMessages`.
+- [ ] 5.5 Per-stream grouping for multi-aggregate `persist()`, in a
+      deterministic order; a failure names the streams already written.
+- [ ] 5.6 The pagination cursor from 0.5, with `$all` reading through a
+      server-side filter.
+- [ ] 5.7 Service wiring in `config/services.yaml`: the client, the codec,
+      the payload serializer, the adapter bound to `MessageRepository`.
+- [ ] 5.8 Step 4's suite green; `make stan` and `make rector` clean.
+
+**Done when:** all adapter acceptance tests pass.
+
+## Step 6 — Orders domain
+
+Built first, tested after (ADR-0005's scope).
+
+- [ ] 6.1 `Order` aggregate root with a UUID id.
+- [ ] 6.2 Events with public readonly properties: `OrderPlaced`,
+      `OrderPaid`, `OrderShipped`, `OrderDelivered`.
+- [ ] 6.3 Commands and handlers; each command touches exactly one order.
+- [ ] 6.4 `EventSourcedAggregateRootRepository` wiring on the adapter.
+- [ ] 6.5 Tests: the aggregate's state transitions, and a replay from
+      KurrentDB equal to the original state.
+
+**Done when:** an order can be placed, paid, shipped and delivered, and
+replayed from its stream.
+
+## Step 7 — HTTP API
+
+- [ ] 7.1 `POST /orders` — place an order.
+- [ ] 7.2 `POST /orders/{id}/pay`, `/ship`, `/deliver`.
+- [ ] 7.3 `GET /orders/{id}` — the order, reconstructed from its events.
+- [ ] 7.4 `GET /orders` — from the read model (step 8); returns an empty
+      list until the projection has run.
+- [ ] 7.5 Error mapping: an unknown order to `404`, a concurrency conflict
+      to `409`, invalid input to `422`.
+- [ ] 7.6 Functional tests for each endpoint through Symfony's test client.
+
+**Done when:** every endpoint has a passing functional test against the
+harness.
+
+## Step 8 — Read model and projection consumer
+
+- [ ] 8.1 Decide the projection's subscription scope and record it in
+      ADR-0004: `$all` with a stream-prefix filter (recommended), or one
+      subscription per order stream.
+- [ ] 8.2 Doctrine entity and migration for the order summary table.
+- [ ] 8.3 The consumer as a console command with its own client, running
+      the catch-up subscription and upserting the read model by event id.
+- [ ] 8.4 SIGTERM handling: stop the subscription from inside its loop,
+      then close the client.
+- [ ] 8.5 Tests: events appended after the consumer starts appear in the
+      read model; the SIGTERM path exits cleanly.
+
+**Done when:** `GET /orders` reflects appended events without a restart of
+the web worker.
+
+## Step 9 — Worker-mode acceptance tests (ADR-0003)
+
+- [ ] 9.1 One client reused across many requests inside a single FrankenPHP
+      worker.
+- [ ] 9.2 A clean worker shutdown that closes the client; find the
+      shutdown hook the installed Runtime offers, or register one.
+- [ ] 9.3 If 9.1 or 9.2 fails: switch to one client per request, record it
+      in ADR-0003, and report the finding to the client repo.
+
+**Done when:** the tests pass, or the fallback is applied and recorded.
+
+## Step 10 — Documentation
+
+- [ ] 10.1 README: what the demo shows, how to run it, how it is wired,
+      and the non-atomic multi-aggregate `persist()` warning in a visible
+      place.
+- [ ] 10.2 `GLOSSARY.md` for this repo's language.
+- [ ] 10.3 `AGENTS.md` mapping the repo, in the client repo's style.
+- [ ] 10.4 Bring every ADR up to date with what the build found (the
+      notes from step 0, ADR-0003, ADR-0004, ADR-0005).
+
+**Done when:** a new reader can run the demo from the README alone.
+
+## Step 11 — Finish
+
+- [ ] 11.1 Push the client repo's two local commits (the demo-repo rename
+      and the scope amendment), if the owner has not done so.
+- [ ] 11.2 Link this repo from the client repo's README and quickstart
+      section.
+- [ ] 11.3 Tag `v1.0.0`.
+
+## Out of scope (per the ADRs)
+
+- A published Composer package for the adapter (ADR-0002, later decision).
+- Ecotone or prooph adapters; an async EventSauce consumer.
+- A raw-client endpoint mirroring the upstream quickstart.
+- Any custom `xcaddy` build or Go extension.
+
+## Risks
+
+| Risk | Where it is handled |
+|---|---|
+| The client misbehaves when reused across requests in a worker | Step 9; fallback is one client per request |
+| FrankenPHP image lacks the PostgreSQL driver | Step 0.1; the app image gets a build step |
+| Symfony Runtime needs the extra FrankenPHP package | Step 0.2; recorded in ADR-0003 |
+| EventSauce's JSON serialization does not fit public-readonly events | Step 0.4; a small custom payload serializer is the fallback |
+| No reusable `PaginationCursor` exists | Step 0.5; the demo writes its own |
