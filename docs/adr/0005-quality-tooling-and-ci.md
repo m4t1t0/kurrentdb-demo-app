@@ -1,7 +1,6 @@
 # Quality tooling: PHPStan, Rector, tests, CI — the kurrentdb-php bar, adapted
 
-**Status: PROPOSED (revised 2026-12-17 after ADR-0002/0003 — pending the
-owner's review)**
+**Status: ACCEPTED (2026-12-17, settled in the 2026-12-19 review)**
 
 ## Context
 
@@ -11,11 +10,14 @@ for an application (not a published package):
 
 ## The tooling set
 
-- **PHPStan at level max** over all first-party code. No Generated-stub
-  carve-out needed here (this repo generates no stubs). Symfony's own
-  output (`var/`, the cache and logs) is outside the analysed paths; the
-  framework bootstrap (`public/index.php`, `config/`) is analysed like any
-  other first-party file.
+- **PHPStan at level max** over all first-party code, with the
+  `phpstan/phpstan-symfony` extension so container and service wiring are
+  type-checked for real (decided 2026-12-19 — level max over a Symfony app
+  without the extension is noisy and shallow). No Generated-stub carve-out
+  needed here (this repo generates no stubs). Symfony's own output (`var/`,
+  the cache and logs) is outside the analysed paths; the framework
+  bootstrap (`public/index.php`, `config/`) is analysed like any other
+  first-party file.
 - **Rector** as the architecture validator — dry-run in CI, any diff is a
   finding — with the same set shape as upstream: `DEAD_CODE`,
   `TYPE_DECLARATION`, and the version-driven set, run at
@@ -23,10 +25,18 @@ for an application (not a published package):
   frozen-VO concern and does not apply here; per-property promotion is
   still the style this repo uses for its own value objects. The Symfony
   cache and `vendor/` are not in Rector's paths.
-- **PHPUnit** for the application tests. The acceptance-test-first rule
-  carries over where it translates: the adapter (ADR-0002) gets its
+- **PHPUnit via the Symfony test pack** (decided 2026-12-19 — the
+  conventional setup for a Symfony application, unlike the client repo's
+  bare PHPUnit): `symfony/test-pack` with the PHPUnit bridge, so
+  framework-version deprecations are tracked. Deprecations raised by
+  first-party code fail the suite; framework-internal ones are tolerated.
+- **Acceptance-test-first, scoped** (decided 2026-12-19): strict for
+  everything that touches the wire — the adapter (ADR-0002) gets its
   behavior tests written against a real KurrentDB in Docker before the
-  implementation is finished, mirroring the upstream contract-suite habit.
+  implementation is finished, mirroring the upstream contract-suite habit;
+  the application skeleton (controllers, routes, wiring) is built first
+  and tested after. This is a deliberate, recorded departure from the
+  upstream rule, which applies test-first to every feature.
   The adapter suite covers all four `MessageRepository` methods
   (`persist`, `retrieveAll`, `retrieveAllAfterVersion`, `paginate`),
   including a `persist()` spanning two aggregates and the
@@ -47,9 +57,14 @@ for an application (not a published package):
   CI starts this same compose stack, so PostgreSQL needs no separate
   service definition there.
 - **CI (GitHub Actions)**: single PHP leg (8.5 — the runtime pins it, no
-  8.4 matrix leg), KurrentDB latest + previous LTS legs kept; images
-  digest-pinned, actions pinned by SHA — the upstream CI's supply-chain
-  discipline copied verbatim.
+  8.4 matrix leg), KurrentDB latest + previous LTS legs kept. Static
+  analysis (PHPStan + Rector) runs once, not per KurrentDB leg — its
+  findings do not depend on the server version. Functional tests run per
+  leg. Images digest-pinned, actions pinned by SHA — the upstream CI's
+  supply-chain discipline copied verbatim.
+- **`composer.lock` is committed** — this is an application: reproducible
+  builds matter, unlike the client repo where the lock file is ignored
+  because it ships packages.
 - **Process rules carried over**: Conventional Commits (scoped, one
   artifact type per commit), ADRs in `docs/adr/` for every "why", a
   glossary for this repo's language (message repository, aggregate,
