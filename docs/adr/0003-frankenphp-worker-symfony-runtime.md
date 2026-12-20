@@ -86,3 +86,21 @@ upstream as a client issue.
   fresh-stream-name habit from the upstream standards carried over.
 - `eventsauce/laravel-eventsauce` is not used; the adapter and its wiring
   are this repo's own code.
+
+## Verified at step 0 (2026-12-20)
+
+- Worker mode is selected by `SymfonyRuntime::getRunner()` when
+  `$_SERVER['FRANKENPHP_WORKER']` is truthy — the first-party
+  `FrankenPhpWorkerRunner` exists in `symfony/runtime` 8.2.1; the extra
+  `runtime/frankenphp-symfony` package is not needed.
+- The runner has **no app-level shutdown hook**. The topology section's
+  shutdown story resolves as: web workers hold no subscriptions, so a hard
+  process death (also at `worker_loop_max` restarts, default 500) is
+  acceptable and the OS reaps their sockets; the consumer process gets its
+  SIGTERM handling from `pcntl` (installable on the image, verified).
+- `FRANKENPHP_RESET_KERNEL` (per-request kernel clone) must stay off —
+  it would drop worker-scoped services such as the shared client.
+- Versions resolved at probe time: `symfony/runtime 8.2.1`,
+  `symfony/framework-bundle 8.2.2`, `doctrine/orm 3.8.0`,
+  `doctrine/dbal 4.6.0`, `eventsauce/eventsauce 3.9.1`,
+  `eventsauce/object-hydrator 1.8.0`, PHP 8.5.13 in the image.

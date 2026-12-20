@@ -22,22 +22,41 @@ commit (Conventional Commits, scoped).
 ## Step 0 — Pre-flight verifications (no code committed)
 
 Short probes; each answers a question the plan depends on. Results are
-noted in the relevant ADR as a one-line amendment.
+noted in the relevant ADR as a one-line amendment. **Ran 2026-12-20 —
+conclusions at the end of this step.**
 
-- [ ] 0.1 Is `pdo_pgsql` present in the FrankenPHP PHP 8.5 image? If not,
+- [x] 0.1 Is `pdo_pgsql` present in the FrankenPHP PHP 8.5 image? If not,
       the app image needs a build step (ADR-0004 note).
-- [ ] 0.2 Does Symfony Runtime detect FrankenPHP worker mode on the
+- [x] 0.2 Does Symfony Runtime detect FrankenPHP worker mode on the
       installed version without `runtime/frankenphp-symfony`? (ADR-0003)
-- [ ] 0.3 Does the current Symfony 8.x release install on PHP 8.5 with
+- [x] 0.3 Does the current Symfony 8.x release install on PHP 8.5 with
       Doctrine ORM + PostgreSQL? Record the resolved versions.
-- [ ] 0.4 Does EventSauce install on PHP 8.5, and can its
+- [x] 0.4 Does EventSauce install on PHP 8.5, and can its
       `ObjectMapperPayloadSerializer` produce JSON for
       public-readonly-property events? Confirm the object-mapper package
       and that the JSON is what lands in the KurrentDB UI.
-- [ ] 0.5 Find a usable `PaginationCursor` implementation, or confirm the
+- [x] 0.5 Find a usable `PaginationCursor` implementation, or confirm the
       demo must write its own (it encodes a KurrentDB `Position`).
-- [ ] 0.6 Record the image digests: FrankenPHP PHP 8.5 and PostgreSQL;
+- [x] 0.6 Record the image digests: FrankenPHP PHP 8.5 and PostgreSQL;
       KurrentDB reuses the upstream harness digests (latest + LTS).
+
+### Step 0 conclusions (verified 2026-12-20, arm64/Docker 29.8.2)
+
+| Question | Answer |
+|---|---|
+| 0.1 PostgreSQL driver | **NOT in the image.** `php -m` shows PDO, `pdo_sqlite`, `posix`, OPcache — no `pgsql`/`pdo_pgsql`, **no `pcntl`**, and **no Composer**. The fix works: `install-php-extensions pdo_pgsql` (and `pcntl`) compiles cleanly on PHP 8.5.13 ZTS; Composer is copied from the `composer:2` image. Task 2.1 therefore builds: driver + `pcntl` + Composer + `git`/`unzip`. |
+| 0.2 Runtime detection | `symfony/runtime` **8.2.1 ships `Runner/FrankenPhpWorkerRunner` first-party**. `SymfonyRuntime::getRunner()` selects it when `$_SERVER['FRANKENPHP_WORKER']` is truthy (FrankenPHP sets that env for its workers) — the extra `runtime/frankenphp-symfony` package is NOT needed. Worker restarts after `worker_loop_max` requests (**default 500**, or `FRANKENPHP_LOOP_MAX`). |
+| 0.3 Symfony + Doctrine on PHP 8.5 | Installs cleanly: `symfony/framework-bundle 8.2.2`, `symfony/runtime 8.2.1`, `doctrine/orm 3.8.0`, `doctrine/dbal 4.6.0`, `doctrine-bundle 3.4.2`. (`symfony/skeleton:^8.3` does not exist yet — 8.2 is current; the runtime repo's `8.3` branch is unreleased.) Flex wants `driver: postgresql` + `server_version` in `doctrine.yaml`. |
+| 0.4 EventSauce JSON | `eventsauce/eventsauce 3.9.1` + `eventsauce/object-hydrator 1.8.0` install on PHP 8.5. The `ObjectMapperPayloadSerializer` round-trips a public-readonly-property event through JSON (`{"order_id":"order-1","total":129,"items":["book-1"]}` — note the snake_cased keys). The adapter JSON-encodes `serializePayload()`'s array into `EventData::json()`. |
+| 0.5 PaginationCursor | Core already ships one: `EventSauce\EventSourcing\OffsetCursor`. The adapter can wrap a KurrentDB `Position` in it (commit position as the offset); a dedicated `PositionCursor` stays a step-5 fallback if link pairing demands prepare-aware cursors. |
+| 0.6 Digests | `dunglas/frankenphp:1.14.0-php8.5-trixie` → `sha256:b8e0919047838ea32771ef573d74df9a9128de1e908a999366e26c11bc6e7ba4` · `postgres:18-alpine` → `sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5` · `composer:2` → `sha256:8de2184c6de224f4689e8f80ed5f5edaf0030b6b8b7839a22a2bcb6722ac87d0` · KurrentDB reuses the upstream pins (`sha256:3be282a8…` latest, `sha256:3594acd9…` LTS). |
+
+Two runtime findings recorded in ADR-0003: there is **no app-level shutdown
+hook** in the worker runner (so web-worker `close()` stays best-effort —
+they hold no subscriptions, and the consumer gets its SIGTERM handling
+from an installable `pcntl`), and the `FRANKENPHP_RESET_KERNEL` option
+must stay **off**: it clones the kernel per request and would drop
+worker-scoped services such as our shared client.
 
 **Done when:** every question has a recorded answer.
 
@@ -61,8 +80,9 @@ request in the harness.
 ## Step 2 — Docker harness
 
 - [ ] 2.1 `Dockerfile` for the app: `FROM` the digest-pinned FrankenPHP
-      PHP 8.5 image, adding the PostgreSQL driver only if 0.1 says it is
-      missing.
+      PHP 8.5 image (digest recorded in step 0), then add what the base
+      image lacks: `install-php-extensions pdo_pgsql pcntl`, Composer from
+      the `composer:2` image, and `git`/`unzip`.
 - [ ] 2.2 `Caddyfile` with the worker-mode entry point.
 - [ ] 2.3 `docker-compose.yml`: `frankenphp` (app), `kurrentdb` (upstream's
       image, insecure mode, host-published on localhost only) and
@@ -127,8 +147,10 @@ failing before step 5 begins.
       becomes `UnableToPersistMessages`.
 - [ ] 5.5 Per-stream grouping for multi-aggregate `persist()`, in a
       deterministic order; a failure names the streams already written.
-- [ ] 5.6 The pagination cursor from 0.5, with `$all` reading through a
-      server-side filter.
+- [ ] 5.6 The pagination cursor — core's `OffsetCursor` wrapping the
+      commit position (a dedicated `PositionCursor` is the fallback if
+      `$>` link pairing demands prepare-aware cursors) — with `$all`
+      reading through a server-side filter.
 - [ ] 5.7 Service wiring in `config/services.yaml`: the client, the codec,
       the payload serializer, the adapter bound to `MessageRepository`.
 - [ ] 5.8 Step 4's suite green; `make stan` and `make rector` clean.
