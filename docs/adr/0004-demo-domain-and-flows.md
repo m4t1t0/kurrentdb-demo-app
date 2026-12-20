@@ -59,6 +59,13 @@ compose network, digest-pinned like the other images, with a named volume
 that `make reset` wipes along with the KurrentDB data. It is not published
 to the host by default.
 
+**Verified at step 0 (2026-12-20)**: the read store is
+`postgres:18-alpine` (digest recorded in the implementation plan's step 0
+conclusions), reached through `doctrine/orm 3.8.0` + `doctrine/dbal 4.6.0`
+on PHP 8.5. The FrankenPHP base image does NOT ship the PostgreSQL driver
+— the app image installs it via `install-php-extensions pdo_pgsql`
+(verified working).
+
 ## Open point
 
 **Projection scope of the subscription.** Subscribing to `$all` with a

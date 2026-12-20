@@ -86,7 +86,8 @@ request in the harness.
 - [ ] 2.2 `Caddyfile` with the worker-mode entry point.
 - [ ] 2.3 `docker-compose.yml`: `frankenphp` (app), `kurrentdb` (upstream's
       image, insecure mode, host-published on localhost only) and
-      `postgres` (named volume, not published to the host).
+      `postgres` (18-alpine, digest recorded in step 0; named volume, not
+      published to the host).
 - [ ] 2.4 `.env.example` with the KurrentDB URI and database settings; no
       real credentials committed.
 - [ ] 2.5 `Makefile` in the upstream style: `up`, `install`, `test`,

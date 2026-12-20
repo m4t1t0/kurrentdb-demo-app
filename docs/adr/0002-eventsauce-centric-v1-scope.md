@@ -100,6 +100,27 @@ stream B fails — leaving a partial write.
   contract (stream naming, header layout, cursor format) is still being
   discovered.
 
+## Verified at step 0 (2026-12-20)
+
+- **Serialization (decision B) has a working mechanism**: EventSauce's
+  `ObjectMapperPayloadSerializer` (`eventsauce/object-hydrator 1.8.0`)
+  round-trips a public-readonly-property event through JSON, verified in
+  the actual runtime. The adapter JSON-encodes `serializePayload()`'s
+  array into `EventData::json()`. Note: JSON keys come out snake_cased
+  (`{"order_id":"order-1",…}`) — the payload contract, recorded here so
+  upcasting later is not surprised by it.
+- **Event-id passthrough is supported by the client**: `EventData::json()`
+  accepts an explicit event id and a metadata array, so the EventSauce
+  `__event_id` header becomes the KurrentDB event id itself — the server
+  dedupes by id, which makes adapter-level retries idempotent.
+- **A cursor implementation exists**: EventSauce core ships
+  `OffsetCursor`; the adapter wraps the KurrentDB commit position in it.
+  A dedicated prepare-aware cursor remains the fallback if `$>` link
+  pairing shows re-read problems.
+- Versions verified installing together on PHP 8.5.13: `eventsauce/eventsauce 3.9.1`,
+  `eventsauce/object-hydrator 1.8.0`, `symfony/framework-bundle 8.2.2`,
+  `doctrine/orm 3.8.0` (ADR-0003's Verified section carries the rest).
+
 ## Consequences
 
 - The client spec's *"v1 scope: the client used directly"* line is amended
