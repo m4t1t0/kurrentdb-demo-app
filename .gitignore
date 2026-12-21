@@ -1,5 +1,16 @@
 /vendor/
+/var/
 /.idea/
+/.env.local
+/.env.local.php
+/.env.*.local
+/config/secrets/
+/public/bundles/
+/composer.phar
 /.phpunit.cache/
 /.phpunit.result.cache
 .DS_Store
+
+###> phpunit/phpunit ###
+/phpunit.xml
+###< phpunit/phpunit ###
