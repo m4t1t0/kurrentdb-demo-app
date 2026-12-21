@@ -62,17 +62,37 @@ worker-scoped services such as our shared client.
 
 ## Step 1 — Repository and Symfony skeleton
 
-- [ ] 1.1 Create the public repo `m4t1t0/kurrentdb-demo-app`, add the
+- [x] 1.1 Create the public repo `m4t1t0/kurrentdb-demo-app`, add the
       remote (ADR-0001).
-- [ ] 1.2 Add the MIT `LICENSE`, matching the client's copyright line.
-- [ ] 1.3 Scaffold the Symfony skeleton in a temporary directory and move
+- [x] 1.2 Add the MIT `LICENSE`, matching the client's copyright line.
+- [x] 1.3 Scaffold the Symfony skeleton in a temporary directory and move
       it into the repo root, keeping `docs/`, `README.md` and `.gitignore`.
-- [ ] 1.4 `composer require` the runtime and app dependencies:
+- [x] 1.4 `composer require` the runtime and app dependencies:
       `m4t1t0/kurrentdb-client`, `eventsauce/eventsauce`, the object
       mapper from 0.4, the Doctrine ORM pack with `pdo_pgsql` support.
-- [ ] 1.5 `composer require --dev` the tooling: `phpstan/phpstan`,
+- [x] 1.5 `composer require --dev` the tooling: `phpstan/phpstan`,
       `phpstan/phpstan-symfony`, `rector/rector`, `symfony/test-pack`.
-- [ ] 1.6 Commit `composer.lock` (ADR-0005) and push the first commit.
+- [x] 1.6 Commit `composer.lock` (ADR-0005) and push the first commit.
+
+### Step 1 notes (2026-12-21)
+
+- Repo created public at `github.com/m4t1t0/kurrentdb-demo-app`; pushed
+  through `0769055`.
+- The skeleton is **8.2.2** and now ships `compose.yaml` (a Doctrine
+  postgres service), `compose.override.yaml`, `.env.dev`/`.env.test`,
+  `phpunit.dist.xml`, `tests/bootstrap.php`, and an `AGENTS.md` — kept and
+  extended later (plan step 10.3).
+- Composer resolved: `php ^8.5` (per ADR-0003), Doctrine
+  orm 3.8 / dbal 4.6 / bundle 3.4 / migrations-bundle 4.0,
+  `eventsauce/eventsauce ^3.9` (object-hydrator comes as its dependency),
+  `m4t1t0/kurrentdb-client ^1.0`, `phpunit ^13.5` via the test pack,
+  phpstan 2.4 + phpstan-symfony 2.1, rector 2.9. The JSON payload mapper
+  needs no separate require: object-hydrator ships inside
+  `eventsauce/eventsauce`.
+- Postgres bumped 16 → 18 (`.env` `serverVersion`, compose default) per
+  ADR-0004. The digest pin lands in step 2 when the compose file is
+  rewritten for the three-service harness.
+- Smoke check: `composer validate` clean, `bin/console about` boots.
 
 **Done when:** `composer install` succeeds and the skeleton answers a
 request in the harness.
