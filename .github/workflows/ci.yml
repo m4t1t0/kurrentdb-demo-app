@@ -5,6 +5,10 @@
 # carry the functional tests; static analysis runs once — its findings do
 # not depend on the server version (ADR-0005). Images are digest-pinned in
 # compose.yaml/Dockerfile (supply-chain); actions are pinned by SHA.
+#
+# Runner hygiene: composer install runs in a standalone quiet container
+# (the stack is not up yet), because running it through the live app
+# container was OOM-killed on the runner (exit 137) in every job.
 name: CI
 
 on:
@@ -24,11 +28,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Start the harness stack
-        run: docker compose up -d --build
+      - name: Build the app image
+        run: docker compose build
 
-      - name: Install dependencies
-        run: docker compose exec -T app composer install --no-interaction
+      - name: Install dependencies (standalone quiet container)
+        run: docker run --rm -v "$PWD":/app -w /app kurrentdb-demo-app-app composer install --no-interaction
+
+      - name: Runner diagnostics
+        if: always()
+        run: free -h && df -h /var/lib/docker
+
+      - name: Start the app container (no stores needed)
+        run: docker compose up -d --no-deps app
 
       - name: PHPStan (level max, Symfony extension)
         run: docker compose exec -T app make stan
@@ -54,14 +65,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Build the app image
+        run: docker compose build
+
+      - name: Install dependencies (standalone quiet container)
+        run: docker run --rm -v "$PWD":/app -w /app kurrentdb-demo-app-app composer install --no-interaction
+
+      - name: Runner diagnostics
+        if: always()
+        run: free -h && df -h /var/lib/docker
+
       - name: Start the harness stack
-        run: docker compose up -d --build
+        run: docker compose up -d
 
       - name: Wait for KurrentDB health
         run: timeout 90 sh -c 'until curl -fs http://localhost:2114/health/live; do sleep 2; done'
-
-      - name: Install dependencies
-        run: docker compose exec -T app composer install --no-interaction
 
       # NOTE: the suite is empty at this stage (acceptance-test-first: the
       # adapter tests land in plan step 4 and will be seen failing there,
