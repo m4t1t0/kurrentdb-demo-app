@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b21951483dda159c57134a3eae9bfb58",
+    "content-hash": "a239b9c39af6a24ae5a46410c934c57f",
     "packages": [
         {
             "name": "amphp/amp",
@@ -5995,6 +5995,71 @@
         }
     ],
     "packages-dev": [
+        {
+            "name": "igor-php/igor-php",
+            "version": "v0.14.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/igor-php/igor-php.git",
+                "reference": "7872d856bb100918c11b0d003abab91e380a5858"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/igor-php/igor-php/zipball/7872d856bb100918c11b0d003abab91e380a5858",
+                "reference": "7872d856bb100918c11b0d003abab91e380a5858",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.1"
+            },
+            "bin": [
+                "bin/igor-php"
+            ],
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "IgorPhp\\Laravel\\IgorServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "IgorPhp\\Laravel\\": "src/laravel/",
+                    "IgorPhp\\IgorBundle\\": "src/php/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Kevin MARTINS",
+                    "email": "kevin.martins@me.com"
+                }
+            ],
+            "description": "The faithful assistant for your FrankenPHP Workers: finds the state that leaks between requests in Symfony and Laravel Octane apps, from the CLI, PhpStorm, Claude Code or any MCP client.",
+            "homepage": "https://igor-php.dev",
+            "keywords": [
+                "frankenphp",
+                "laravel",
+                "linter",
+                "mcp",
+                "memory-leak",
+                "octane",
+                "static analysis",
+                "symfony",
+                "worker"
+            ],
+            "support": {
+                "docs": "https://igor-php.dev",
+                "issues": "https://github.com/igor-php/igor-php/issues",
+                "source": "https://github.com/igor-php/igor-php"
+            },
+            "time": "2026-12-18T18:27:00+00:00",
+            "published-time": "2026-12-21T14:44:04+00:00"
+        },
         {
             "name": "nikic/php-parser",
             "version": "v5.10.0",
