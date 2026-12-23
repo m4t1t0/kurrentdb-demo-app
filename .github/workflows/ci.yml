@@ -41,11 +41,16 @@ jobs:
       - name: Start the app container (no stores needed)
         run: docker compose up -d --no-deps app
 
+      # make's stan/rector targets wrap `docker compose exec` — calling make
+      # inside the app container would invoke docker-in-docker. The two
+      # underlying commands are called directly instead.
       - name: PHPStan (level max, Symfony extension)
-        run: docker compose exec -T app make stan
+        run: |
+          docker compose exec -T app php bin/console cache:clear --env=dev --quiet
+          docker compose exec -T app vendor/bin/phpstan analyse --no-progress
 
       - name: Rector (dry-run — any diff is a finding)
-        run: docker compose exec -T app make rector
+        run: docker compose exec -T app vendor/bin/rector process --dry-run --no-progress-bar
 
   tests:
     name: tests (kurrentdb ${{ matrix.kurrentdb }})
