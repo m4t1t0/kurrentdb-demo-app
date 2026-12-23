@@ -39,6 +39,7 @@ test:
 	$(APP) php bin/phpunit
 
 stan:
+	$(APP) php bin/console cache:clear --env=dev --quiet
 	$(APP) vendor/bin/phpstan analyse --no-progress
 
 ## rector: Rector dry-run — the architecture validator (any diff = a finding)

@@ -1,0 +1,70 @@
+# Continuous integration for kurrentdb-demo-app.
+#
+# One PHP leg: the FrankenPHP runtime image pins PHP 8.5 (ADR-0003), so
+# there is no 8.4 half of the matrix. KurrentDB latest + previous LTS legs
+# carry the functional tests; static analysis runs once — its findings do
+# not depend on the server version (ADR-0005). Images are digest-pinned in
+# compose.yaml/Dockerfile (supply-chain); actions are pinned by SHA.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: static analysis (phpstan max · rector)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start the harness stack
+        run: docker compose up -d --build
+
+      - name: Install dependencies
+        run: docker compose exec -T app composer install --no-interaction
+
+      - name: PHPStan (level max, Symfony extension)
+        run: docker compose exec -T app make stan
+
+      - name: Rector (dry-run — any diff is a finding)
+        run: docker compose exec -T app make rector
+
+  tests:
+    name: tests (kurrentdb ${{ matrix.kurrentdb }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kurrentdb: latest
+            kurrentdb-image: 'kurrentplatform/kurrentdb@sha256:3be282a8ecab408c73a656acb634e85edfb72e5b0355781aaee94192f168666d'
+          - kurrentdb: lts
+            kurrentdb-image: 'kurrentplatform/kurrentdb@sha256:3594acd98fc606a2504ebaf169bb4e545324e38104b34ba1b066ac498cada9e6'
+    env:
+      KURRENTDB_IMAGE: ${{ matrix.kurrentdb-image }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start the harness stack
+        run: docker compose up -d --build
+
+      - name: Wait for KurrentDB health
+        run: timeout 90 sh -c 'until curl -fs http://localhost:2114/health/live; do sleep 2; done'
+
+      - name: Install dependencies
+        run: docker compose exec -T app composer install --no-interaction
+
+      # NOTE: the suite is empty at this stage (acceptance-test-first: the
+      # adapter tests land in plan step 4 and will be seen failing there,
+      # before the implementation in step 5 turns them green)
+      - name: Run the test suite
+        run: docker compose exec -T app php bin/phpunit

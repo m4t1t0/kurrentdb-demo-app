@@ -28,10 +28,11 @@ services:
     # The same digest-pinned image and insecure-mode command the client
     # repo's harness uses; --run-projections=All also keeps the $-system
     # streams alive, which the adapter's $all filtering must handle.
-    # Host port 2114 (not 2113): the client repo's harness stack binds
-    # 2113; both stacks can run side by side. Inside the network the
-    # app still talks to kurrentdb:2113.
-    image: kurrentplatform/kurrentdb@sha256:3be282a8ecab408c73a656acb634e85edfb72e5b0355781aaee94192f168666d
+    # KURRENTDB_IMAGE may be overridden by CI to test the previous LTS
+    # (upstream harness pattern). Host port 2114 (not 2113): the client
+    # repo's harness stack binds 2113; both stacks can run side by side.
+    # Inside the network the app still talks to kurrentdb:2113.
+    image: ${KURRENTDB_IMAGE:-kurrentplatform/kurrentdb@sha256:3be282a8ecab408c73a656acb634e85edfb72e5b0355781aaee94192f168666d}
     platform: linux/amd64
     command: >-
       --insecure
