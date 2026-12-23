@@ -1,0 +1,11 @@
+# FrankenPHP worker mode with the Symfony Runtime (>= 7.4 detects it):
+# the kernel boots once per worker process; every request is handled
+# through the worker instead of a fresh full boot.
+:80 {
+	root * /app/public
+	php_server {
+		# Symfony routes everything through index.php; skip dir indexes
+		try_files {path} index.php
+		worker /app/public/index.php
+	}
+}

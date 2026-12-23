@@ -1,8 +1,47 @@
+name: kurrentdb-demo-app
 
+# The demo harness: the app runs in the real FrankenPHP worker runtime,
+# next to the two stores it uses. Localhost-only ports: the harness runs
+# KurrentDB in --insecure mode (anonymous admin), so 0.0.0.0 binds would
+# let any LAN peer append to every stream (same note as the client repo).
 services:
-###> doctrine/doctrine-bundle ###
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - .:/app
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      # Real environment beats .env (see AGENTS.md): inside the compose
+      # network the stores are service names, not 127.0.0.1.
+      DATABASE_URL: postgresql://app:!ChangeMe!@database:5432/app?serverVersion=18&charset=utf8
+      KURRENTDB_URI: kurrentdb://kurrentdb:2113?Tls=false
+    depends_on:
+      - database
+      - kurrentdb
+
+  kurrentdb:
+    # The same digest-pinned image and insecure-mode command the client
+    # repo's harness uses; --run-projections=All also keeps the $-system
+    # streams alive, which the adapter's $all filtering must handle.
+    # Host port 2114 (not 2113): the client repo's harness stack binds
+    # 2113; both stacks can run side by side. Inside the network the
+    # app still talks to kurrentdb:2113.
+    image: kurrentplatform/kurrentdb@sha256:3be282a8ecab408c73a656acb634e85edfb72e5b0355781aaee94192f168666d
+    platform: linux/amd64
+    command: >-
+      --insecure
+      --run-projections=All
+      --advertise-host-to-client-as=kurrentdb
+    ports:
+      - "127.0.0.1:2114:2113"
+
   database:
-    image: postgres:${POSTGRES_VERSION:-18}-alpine
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-app}
       # You should definitely change the password in production
@@ -14,12 +53,10 @@ services:
       retries: 5
       start_period: 60s
     volumes:
-      - database_data:/var/lib/postgresql/data:rw
-      # You may use a bind-mounted host directory instead, so that it is harder to accidentally remove the volume and lose all your data!
-      # - ./docker/db/data:/var/lib/postgresql/data:rw
-###< doctrine/doctrine-bundle ###
+      # Postgres 18 changed its layout: mount /var/lib/postgresql (not
+      # .../data) so pg_upgrade stays possible across image upgrades
+      # (docker-library/postgres#37)
+      - database_data:/var/lib/postgresql
 
 volumes:
-###> doctrine/doctrine-bundle ###
   database_data:
-###< doctrine/doctrine-bundle ###

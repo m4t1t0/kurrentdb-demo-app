@@ -1,7 +1,13 @@
+name: kurrentdb-demo-app
 
 services:
-###> doctrine/doctrine-bundle ###
+  app:
+    # Dev override: keep the stack honest (worker mode, prod defaults from
+    # compose.yaml), but allow cache rebuilds while iterating.
+    environment:
+      APP_ENV: dev
+      APP_DEBUG: "1"
+
   database:
     ports:
       - "5432"
-###< doctrine/doctrine-bundle ###
