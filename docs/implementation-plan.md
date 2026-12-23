@@ -99,20 +99,54 @@ request in the harness.
 
 ## Step 2 — Docker harness
 
-- [ ] 2.1 `Dockerfile` for the app: `FROM` the digest-pinned FrankenPHP
+- [x] 2.1 `Dockerfile` for the app: `FROM` the digest-pinned FrankenPHP
       PHP 8.5 image (digest recorded in step 0), then add what the base
       image lacks: `install-php-extensions pdo_pgsql pcntl`, Composer from
       the `composer:2` image, and `git`/`unzip`.
-- [ ] 2.2 `Caddyfile` with the worker-mode entry point.
-- [ ] 2.3 `docker-compose.yml`: `frankenphp` (app), `kurrentdb` (upstream's
+- [x] 2.2 `Caddyfile` with the worker-mode entry point.
+- [x] 2.3 `docker-compose.yml`: `frankenphp` (app), `kurrentdb` (upstream's
       image, insecure mode, host-published on localhost only) and
       `postgres` (18-alpine, digest recorded in step 0; named volume, not
       published to the host).
-- [ ] 2.4 `.env.example` with the KurrentDB URI and database settings; no
+- [x] 2.4 `.env.example` with the KurrentDB URI and database settings; no
       real credentials committed.
-- [ ] 2.5 `Makefile` in the upstream style: `up`, `install`, `test`,
+- [x] 2.5 `Makefile` in the upstream style: `up`, `install`, `test`,
       `stan`, `rector`, `down`, `reset` (both stores), `wipe` (KurrentDB
       only).
+
+### Step 2 notes (2026-12-23)
+
+- The stack is `compose.yaml` + `compose.override.yaml` (the Symfony 8.2
+  convention and what the skeleton's doctrine recipe already shipped), not
+  `docker-compose.yml` — the plan's naming follows the repo.
+- **KurrentDB binds host port 2114**, not 2113: the client repo's harness
+  stack owns 2113, and both can run side by side. Inside the network the
+  app still talks to `kurrentdb:2113`.
+- **This FrankenPHP image loads its config from `/etc/frankenphp/Caddyfile`**,
+  not `/etc/caddy/` (older docs layout; the container log confirms it). The
+  image default there is an auto-HTTPS `localhost` site — serving :80
+  through it redirects every request to https://localhost with a 308. The
+  Dockerfile therefore copies our Caddyfile into `/etc/frankenphp/`.
+- Postgres 18 changed its layout: the volume mounts at
+  `/var/lib/postgresql` (not `.../data`), per docker-library/postgres#37;
+  the doctrine recipe's pre-18 path makes the container exit on boot.
+- `compose.override.yaml` (dev) sets `APP_ENV=dev` for the app so caches
+  rebuild while iterating; `compose.yaml` alone gives the prod-shaped demo
+  (worker mode, APP_ENV=prod).
+- Task 2.4 resolved differently than planned: Symfony's convention is a
+  committed `.env` with default values only (AGENTS.md), and compose vars
+  carry their own defaults — no `.env.example` is needed. Inside the
+  network the app gets `DATABASE_URL` and `KURRENTDB_URI` from compose
+  environment, which beat `.env`.
+- **`igor-php`** (state-leak auditor for worker mode, recommended by the
+  FrankenPHP docs) added as a dev dependency with a `make igor` target.
+  Its deep audit needs `IgorPhpBundle` registered (config/bundles.php,
+  dev-only) so the agent map is written during cache build — without it
+  the audit refuses even with `--no-agent` (0.14.0 behavior). Empty
+  skeleton audits clean: "compatible with Worker Mode".
+- Smoke checks: app answers over HTTP through the worker
+  (`worker_threads: 22` in the Caddy log), KurrentDB `/health/live` 204 on
+  host port 2114, postgres accepting connections.
 
 **Done when:** `make up` brings all three services healthy and the app
 answers over HTTP.
