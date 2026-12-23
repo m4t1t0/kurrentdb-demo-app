@@ -153,16 +153,48 @@ answers over HTTP.
 
 ## Step 3 — Quality gates and CI
 
-- [ ] 3.1 `phpstan.neon.dist`: level max, the Symfony extension, paths
+- [x] 3.1 `phpstan.neon.dist`: level max, the Symfony extension, paths
       `src/`, `tests/`, `config/`, `public/index.php`; `var/` excluded.
-- [ ] 3.2 `rector.php`: `DEAD_CODE`, `TYPE_DECLARATION`, the version set
+- [x] 3.2 `rector.php`: `DEAD_CODE`, `TYPE_DECLARATION`, the version set
       at `PhpVersion::PHP_85`; paths `src/`, `tests/`, `config/`.
-- [ ] 3.3 PHPUnit config through the Symfony PHPUnit bridge; first-party
+- [x] 3.3 PHPUnit config through the Symfony PHPUnit bridge; first-party
       deprecations fail the suite, framework-internal ones are tolerated.
-- [ ] 3.4 `.github/workflows/ci.yml`: compose stack as in CI, health waits
+- [x] 3.4 `.github/workflows/ci.yml`: compose stack as in CI, health waits
       for KurrentDB and PostgreSQL, static analysis once, tests on both
       KurrentDB legs (latest + LTS), actions pinned by SHA.
-- [ ] 3.5 Push and confirm CI is green on the empty skeleton.
+- [x] 3.5 Push and confirm CI is green on the empty skeleton.
+
+### Step 3 notes (2026-12-23)
+
+- **phpstan.neon.dist**: level max with the `phpstan/phpstan-symfony`
+  extension (key is camelCase `containerXmlPath` in 2.1); `config/reference.php`
+  excluded as container-generated. `make stan` warms the dev container
+  first (`cache:clear --env=dev`) because the extension reads
+  `var/cache/dev/App_KernelDevDebugContainer.xml`.
+- Level max found two real findings in skeleton-shipped files; fixed, not
+  excluded (ADR-0005 consequence): `public/index.php` narrows the runtime
+  context (`is_string` + `filter_var`, since casting `mixed` is also
+  rejected) and `tests/bootstrap.php` drops the `method_exists` guard on
+  `Dotenv::bootEnv` (dotenv is installed; the guard is dead).
+- **PHPUnit**: the skeleton's `phpunit.dist.xml` already implements the
+  accepted policy (failOnDeprecation/Notice/Warning + `<source>` restricted
+  to `src/`), so no config change was needed. The suite is empty for now —
+  `php bin/phpunit` exits 0 with "No tests executed", which is the honest
+  state until step 4's acceptance tests land (test-first: they will be
+  seen failing there).
+- **CI (`.github/workflows/ci.yml`)**: two jobs — `static` (phpstan +
+  rector once) and `tests` (KurrentDB latest + LTS legs via the
+  `KURRENTDB_IMAGE` compose variable, mirroring the upstream harness).
+  Actions pinned by SHA. `make` targets are NOT called inside the app
+  container in CI: they wrap `docker compose exec` and would need
+  docker-in-docker — the underlying commands are called directly.
+- **OOM finding on the runner**: the first workflow shape (composer
+  install through `docker compose exec app` while the full stack was up)
+  was SIGKILLed with exit 137 in every job, at inconsistent points.
+  Composer now runs in a standalone quiet container
+  (`docker run … kurrentdb-demo-app-app composer install`) before the
+  stack starts, and a diagnostics step (free memory + docker disk) runs
+  on failure. Green after the restructure: run 51311524463.
 
 **Done when:** `make stan`, `make rector` and `make test` pass locally and
 in CI.
