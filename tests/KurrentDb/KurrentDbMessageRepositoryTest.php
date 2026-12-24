@@ -217,6 +217,40 @@ final class KurrentDbMessageRepositoryTest extends TestCase
     }
 
     #[Test]
+    public function retrieve_all_returns_the_last_aggregate_version_as_its_generator_return(): void
+    {
+        $id = $this->freshOrderId();
+        $this->repository->persist(
+            $this->message($id, 1, new OrderPlaced($id->toString(), 10.0)),
+            $this->message($id, 2, new OrderPaid($id->toString(), 'card')),
+            $this->message($id, 3, new OrderPlaced($id->toString(), 12.5)),
+        );
+
+        $generator = $this->repository->retrieveAll($id);
+        \iterator_to_array($generator, false);
+
+        // EventSauce's reconstituteFromEvents() seeds the replayed
+        // aggregate's version from the generator return
+        self::assertSame(3, $generator->getReturn());
+    }
+
+    #[Test]
+    public function retrieve_all_after_version_returns_the_last_aggregate_version_as_its_generator_return(): void
+    {
+        $id = $this->freshOrderId();
+        $this->repository->persist(
+            $this->message($id, 1, new OrderPlaced($id->toString(), 10.0)),
+            $this->message($id, 2, new OrderPaid($id->toString(), 'card')),
+            $this->message($id, 3, new OrderPlaced($id->toString(), 12.5)),
+        );
+
+        $generator = $this->repository->retrieveAllAfterVersion($id, 2);
+        \iterator_to_array($generator, false);
+
+        self::assertSame(3, $generator->getReturn());
+    }
+
+    #[Test]
     public function paginate_skips_system_events_and_resumes_from_its_cursor(): void
     {
         $ids = [$this->freshOrderId(), $this->freshOrderId()];

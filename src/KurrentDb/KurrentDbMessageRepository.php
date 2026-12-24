@@ -130,18 +130,31 @@ final readonly class KurrentDbMessageRepository implements MessageRepository
     public function retrieveAll(AggregateRootId $id): Generator
     {
         $stream = $this->streamName($id);
+        // the generator's return value IS the last aggregate version —
+        // EventSauce's reconstituteFromEvents() seeds the replayed
+        // aggregate's version from it
+        $lastVersion = 0;
         foreach ($this->client->reader($stream, ReadOptions::stream()) as $event) {
-            yield $this->toMessage($event, $id);
+            $message = $this->toMessage($event, $id);
+            $lastVersion = $message->aggregateVersion();
+            yield $message;
         }
+
+        return $lastVersion;
     }
 
     public function retrieveAllAfterVersion(AggregateRootId $id, int $aggregateRootVersion): Generator
     {
         // 1-based EventSauce versions > v start at the 0-based revision v
         $stream = $this->streamName($id);
+        $lastVersion = $aggregateRootVersion;
         foreach ($this->client->reader($stream, ReadOptions::stream($aggregateRootVersion)) as $event) {
-            yield $this->toMessage($event, $id);
+            $message = $this->toMessage($event, $id);
+            $lastVersion = $message->aggregateVersion();
+            yield $message;
         }
+
+        return $lastVersion;
     }
 
     public function paginate(PaginationCursor $cursor): Generator
