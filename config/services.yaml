@@ -21,3 +21,17 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    # KurrentDB stack: the published pure-PHP client from Packagist, and
+    # the EventSauce MessageRepository adapter on top of it (ADR-0002).
+    # $streamPrefixes maps aggregate-root-id classes to stream prefixes;
+    # reads receive only the id, so the map is the single source for
+    # stream naming (see KurrentDbMessageRepository).
+    Kurrent\Amphp\AmphpKurrentClient:
+        arguments:
+            $uri: '%env(KURRENTDB_URI)%'
+
+    App\KurrentDb\KurrentDbMessageRepository:
+        arguments:
+            $streamPrefixes:
+                # App\Domain\OrderId::class: 'order'  (registered in step 6)
