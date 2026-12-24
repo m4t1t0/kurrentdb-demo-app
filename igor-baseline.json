@@ -1,0 +1,140 @@
+{
+  "files": {
+    "src/KurrentDb/KurrentDbMessageRepository.php": [
+      {
+        "rule_id": "DetectSingletonMutation",
+        "message": "Mutation detected on an injected dependency ($this->client). Risk of State Leak in a worker.",
+        "line": 114,
+        "reason": "Deliberate: the adapter drives the shared worker-scoped KurrentDB client (ADR-0003 process topology). The mutated state is the client connection pool/subscription registry, not request data; worker reuse across requests is verified by the acceptance tests of plan step 9."
+      }
+    ],
+    "vendor/m4t1t0/kurrentdb-client/src/Kurrent/Amphp/AmphpKurrentClient.php": [
+      {
+        "rule_id": "StateMutation",
+        "message": "Mutation of state 'liveSubscriptions' in AmphpKurrentClient::close()",
+        "line": 109,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 152,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 233,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 244,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 256,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 293,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 341,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 502,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 513,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 524,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 537,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 548,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 559,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 580,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 591,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 603,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 625,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 645,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "DetectClosureStateLeak",
+        "message": "Potential Memory Leak: Injection of a closure capturing local state into a shared service.",
+        "line": 665,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "StateMutation",
+        "message": "Mutation of state 'liveSubscriptions' in AmphpKurrentClient::buildPersistentSubscription()",
+        "line": 703,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      },
+      {
+        "rule_id": "StateMutation",
+        "message": "Mutation of state 'liveSubscriptions' in AmphpKurrentClient::buildSubscription()",
+        "line": 899,
+        "reason": "Deliberate: one AmphpKurrentClient lives per FrankenPHP worker and is reused across requests (ADR-0003; upstream kurrentdb-php ADR-0011 for the close() lifecycle). liveSubscriptions/pool state is client-level, not request-level, and is released by close() on worker shutdown."
+      }
+    ]
+  }
+}
