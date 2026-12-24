@@ -361,14 +361,48 @@ replayed from its stream.
 
 ## Step 7 — HTTP API
 
-- [ ] 7.1 `POST /orders` — place an order.
-- [ ] 7.2 `POST /orders/{id}/pay`, `/ship`, `/deliver`.
-- [ ] 7.3 `GET /orders/{id}` — the order, reconstructed from its events.
-- [ ] 7.4 `GET /orders` — from the read model (step 8); returns an empty
+- [x] 7.1 `POST /orders` — place an order.
+- [x] 7.2 `POST /orders/{id}/pay`, `/ship`, `/deliver`.
+- [x] 7.3 `GET /orders/{id}` — the order, reconstructed from its events.
+- [x] 7.4 `GET /orders` — from the read model (step 8); returns an empty
       list until the projection has run.
-- [ ] 7.5 Error mapping: an unknown order to `404`, a concurrency conflict
+- [x] 7.5 Error mapping: an unknown order to `404`, a concurrency conflict
       to `409`, invalid input to `422`.
-- [ ] 7.6 Functional tests for each endpoint through Symfony's test client.
+- [x] 7.6 Functional tests for each endpoint through Symfony's test client.
+
+### Step 7 notes (2026-12-24)
+
+**Green: 29 tests / 959 assertions.** PHPStan max, Rector, igor, and
+`lint:container` clean.
+
+- Endpoints: `POST /orders` (201 + generated id), `POST /orders/{id}/pay|
+  /ship|/deliver` (204), `GET /orders/{id}` (replay: id, status, total),
+  `GET /orders` (empty list until step 8's projection). Route requirements
+  (`[0-9a-fA-F-]{36}`) pin the id shape.
+- Error mapping via an `ApiExceptionMapper` event listener
+  (`#[AsEventListener(KernelEvents::EXCEPTION)]`): `OrderNotFound` → 404,
+  `InvalidOrderTransition` → 422, `UnableToPersistMessages` with a
+  `WrongExpectedVersion` underneath → 409 (concurrency), any other
+  `UnableToPersistMessages` → 503 (transport). Everything else falls
+  through to the framework.
+- **Package additions**: `symfony/validator`, `symfony/serializer`,
+  `symfony/property-access`, `symfony/property-info` — the bare serializer
+  component has no property normalizer without the latter two
+  (`MapRequestPayload` failed with "no supporting normalizer found" until
+  they were installed). Commands carry their own validation constraints
+  (`PlaceOrder::$total` positive; payload DTOs in
+  `src/Controller/Payload/` for the pay/ship bodies).
+- **HTTP semantics learned**: invalid JSON SYNTAX is 400 (Symfony's
+  documented behavior for malformed request payloads); 422 is reserved
+  for semantically invalid values. The test pins both.
+- **igor baseline** (`igor-baseline.json`): the worker-mode audit flagged
+  the adapter mutating its injected client and the client mutating
+  `liveSubscriptions`/pool state — both are the ADR-0003 design (one
+  long-lived client per worker, reused across requests, closed at
+  shutdown). Baseline entries carry that reason and the ADR links.
+- The `Kurrent\KurrentClientInterface` service alias was added — the
+  interface autowire had no binding until a controller chain pulled the
+  adapter in (the earlier `lint:container` pass did not exercise it).
 
 **Done when:** every endpoint has a passing functional test against the
 harness.
