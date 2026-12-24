@@ -9,10 +9,14 @@ use EventSauce\EventSourcing\AggregateRootId;
 /** Test fixture aggregate id; the wire form is a UUID string. */
 final readonly class OrderId implements AggregateRootId
 {
-    public function __construct(private string $id)
+    public function __construct(
+        /** @var non-empty-string */
+        private string $id,
+    )
     {
     }
 
+    /** @return non-empty-string */
     public function toString(): string
     {
         return $this->id;

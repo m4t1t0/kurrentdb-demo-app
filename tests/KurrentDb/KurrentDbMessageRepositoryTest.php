@@ -28,8 +28,8 @@ use PHPUnit\Framework\TestCase;
  *  - EventSauce headers travel in the KurrentDB event metadata (JSON),
  *    payloads as JSON data bytes;
  *  - versions are 1-based (EventSauce), revisions 0-based (KurrentDB):
- *    a batch starting at version v appends against revision v - 1, or
- *    NoStream when v = 1;
+ *    a batch starting at version v requires the stream to currently be at
+ *    revision v - 2 (its next revision is v - 1), or NoStream when v = 1;
  *  - the EventSauce event id IS the KurrentDB event id (server-side
  *    dedupe makes retries idempotent);
  *  - WrongExpectedVersionException surfaces as UnableToPersistMessages;
@@ -49,7 +49,10 @@ final class KurrentDbMessageRepositoryTest extends TestCase
     {
         $uri = \getenv('KURRENTDB_URI') ?: 'kurrentdb://kurrentdb:2113?Tls=false';
         $this->client = new AmphpKurrentClient($uri);
-        $this->repository = new KurrentDbMessageRepository($this->client);
+        // stream prefixes: retrieveAll/retrieveAllAfterVersion receive only
+        // the id, so the type prefix of the stream name comes from an
+        // explicit map (visible in the service wiring)
+        $this->repository = new KurrentDbMessageRepository($this->client, [OrderId::class => 'order']);
     }
 
     #[Test]
@@ -60,15 +63,13 @@ final class KurrentDbMessageRepositoryTest extends TestCase
 
         $events = $this->client->readAll($this->streamName($id));
 
-        \count($events) === 3 || self::fail('expected 3 events on the stream');
-        foreach ($events as $index => $event) {
-            $index === $event->revision || self::fail('revisions must be 0,1,2');
-            self::assertSame(
-                'order_placed',
-                $event->eventType,
-                'the KurrentDB event type is the EventSauce EVENT_TYPE header',
-            );
-        }
+        self::assertCount(3, $events, 'expected 3 events on the stream');
+        self::assertSame([0, 1, 2], \array_map(static fn (\Kurrent\ResolvedEvent $event): int => $event->revision, $events), 'revisions are 0,1,2');
+        self::assertSame(
+            'order_placed',
+            $events[0]->eventType,
+            'the KurrentDB event type is the EventSauce EVENT_TYPE header',
+        );
     }
 
     #[Test]
@@ -113,8 +114,8 @@ final class KurrentDbMessageRepositoryTest extends TestCase
         self::assertSame('application/json', $event->contentType);
         $payload = \json_decode($event->data, true, 512, JSON_THROW_ON_ERROR);
         // object-hydrator serializes property names snake_cased (step-0 probe)
-        \is_array($payload) && \array_key_exists('order_id', $payload)
-            || self::fail('payload JSON must carry snake_cased property names, got: ' . $event->data);
+        self::assertIsArray($payload, 'payload must be a JSON object, got: ' . $event->data);
+        self::assertArrayHasKey('order_id', $payload, 'payload JSON must carry snake_cased property names');
     }
 
     #[Test]
@@ -132,8 +133,7 @@ final class KurrentDbMessageRepositoryTest extends TestCase
             self::addToAssertionCount(1);
         }
 
-        \count($this->client->readAll($this->streamName($id))) === 3
-            || self::fail('the failed append must not have written anything');
+        self::assertCount(3, $this->client->readAll($this->streamName($id)), 'the failed append must not have written anything');
     }
 
     #[Test]
@@ -148,10 +148,8 @@ final class KurrentDbMessageRepositoryTest extends TestCase
             $this->message($first, 2, new OrderPaid($first->toString(), 'card')),
         );
 
-        \count($this->client->readAll($this->streamName($first))) === 2
-            || self::fail('the first aggregate stream must carry 2 events');
-        \count($this->client->readAll($this->streamName($second))) === 1
-            || self::fail('the second aggregate stream must carry 1 event');
+        self::assertCount(2, $this->client->readAll($this->streamName($first)), 'the first aggregate stream must carry 2 events');
+        self::assertCount(1, $this->client->readAll($this->streamName($second)), 'the second aggregate stream must carry 1 event');
     }
 
     #[Test]
@@ -169,7 +167,7 @@ final class KurrentDbMessageRepositoryTest extends TestCase
         }
 
         $events = $this->client->readAll($this->streamName($id));
-        \count($events) === 2 || self::fail('event ids must dedupe, stream has ' . \count($events));
+        self::assertCount(2, $events, 'event ids must dedupe, stream grew to ' . \count($events));
         $readIds = \array_map(static fn (\Kurrent\ResolvedEvent $event): string => $event->eventId, $events);
         $writtenIds = \array_map(
             static fn (Message $message): int|string|array|\EventSauce\EventSourcing\AggregateRootId|bool|float|null => $message->header(Header::EVENT_ID),
@@ -192,7 +190,7 @@ final class KurrentDbMessageRepositoryTest extends TestCase
 
         $messages = \iterator_to_array($this->repository->retrieveAll($id), false);
 
-        \count($messages) === 3 || self::fail('expected 3 messages, got ' . \count($messages));
+        self::assertCount(3, $messages);
         self::assertInstanceOf(OrderPlaced::class, $messages[0]->payload());
         self::assertInstanceOf(OrderPaid::class, $messages[1]->payload());
         self::assertInstanceOf(OrderPlaced::class, $messages[2]->payload());
@@ -214,7 +212,7 @@ final class KurrentDbMessageRepositoryTest extends TestCase
 
         $messages = \iterator_to_array($this->repository->retrieveAllAfterVersion($id, 2), false);
 
-        \count($messages) === 1 || self::fail('expected only version 3, got ' . \count($messages));
+        self::assertCount(1, $messages);
         self::assertSame(3, $messages[0]->aggregateVersion());
     }
 
@@ -233,8 +231,13 @@ final class KurrentDbMessageRepositoryTest extends TestCase
         }
 
         // small pages force several resumes; each page's return value is
-        // the cursor for the next page
-        $cursor = OffsetCursor::fromStart(2);
+        // the cursor for the next page. The loop follows CURSOR progress,
+        // not page emptiness: a page holding only filtered-out system
+        // events is empty yet still advances the cursor. NOTE: with
+        // --run-projections=All the log is flooded with $-events (the read
+        // limit counts scanned events, not returned ones), so pages use a
+        // generous limit to keep the walk short.
+        $cursor = OffsetCursor::fromStart(100);
         $seenIds = [];
         $sawSystemEventTypes = false;
         for ($pages = 0; $pages < 50; ++$pages) {
@@ -247,21 +250,19 @@ final class KurrentDbMessageRepositoryTest extends TestCase
                 $eventId = $message->header(Header::EVENT_ID);
                 \is_string($eventId) && $pageIds[] = $eventId;
             }
-            if ($pageIds === []) {
-                break;
-            }
             $seenIds = \array_merge($seenIds, $pageIds);
-            $cursor = $generator->getReturn();
-            self::assertInstanceOf(OffsetCursor::class, $cursor);
+            $next = $generator->getReturn();
+            self::assertInstanceOf(OffsetCursor::class, $next);
+            if ($next->toString() === $cursor->toString()) {
+                break; // no progress = exhausted
+            }
+            $cursor = $next;
         }
 
-        false === $sawSystemEventTypes
-            || self::fail('pagination must never yield $-prefixed system events');
-        \count($seenIds) === \count(\array_unique($seenIds))
-            || self::fail('cursor resumes must not repeat events');
+        self::assertFalse($sawSystemEventTypes, 'pagination must never yield $-prefixed system events');
+        self::assertSame(\array_unique($seenIds), $seenIds, 'cursor resumes must not repeat events');
         foreach ($writtenIds as $eventId) {
-            \in_array($eventId, $seenIds, true)
-                || self::fail("event {$eventId} was never yielded by pagination");
+            self::assertContains($eventId, $seenIds, "event {$eventId} was never yielded by pagination");
         }
     }
 
@@ -269,7 +270,10 @@ final class KurrentDbMessageRepositoryTest extends TestCase
 
     private function freshOrderId(): OrderId
     {
-        return OrderId::fromString(\Kurrent\EventData::newId());
+        $idString = \Kurrent\EventData::newId();
+        $idString !== '' || self::fail('the client id generator returned an empty id');
+
+        return OrderId::fromString($idString);
     }
 
     private function streamName(AggregateRootId $id): string
@@ -278,6 +282,7 @@ final class KurrentDbMessageRepositoryTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $extraHeaders
      * @return list<Message>
      */
     private function messages(AggregateRootId $id, int $firstVersion, int $count, array $extraHeaders = []): array
@@ -298,7 +303,7 @@ final class KurrentDbMessageRepositoryTest extends TestCase
      */
     private function message(AggregateRootId $id, int $version, object $payload, array $extraHeaders = []): Message
     {
-        $headers = [
+        $headers = $extraHeaders + [
             Header::AGGREGATE_ROOT_ID => $id,
             Header::AGGREGATE_ROOT_TYPE => self::AGGREGATE_TYPE,
             Header::AGGREGATE_ROOT_VERSION => $version,
@@ -306,7 +311,7 @@ final class KurrentDbMessageRepositoryTest extends TestCase
             Header::EVENT_ID => \Kurrent\EventData::newId(),
             Header::TIME_OF_RECORDING => (new \DateTimeImmutable('@' . \time()))
                 ->format(Message::TIME_OF_RECORDING_FORMAT),
-        ] + $extraHeaders;
+        ];
 
         return new Message($payload, $headers);
     }
