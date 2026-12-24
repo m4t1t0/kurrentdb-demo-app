@@ -48,10 +48,12 @@ Facts that constrain the design:
 
 - **Versions.** EventSauce message headers carry a 1-based
   `__aggregate_root_version`; KurrentDB revisions are 0-based. A batch
-  whose first message is version *v* appends with
-  `ExpectedStreamState` = exact revision *v − 1* (or `NoStream` when
-  *v* = 1). EventSauce's optimistic concurrency and KurrentDB's
-  expected-state guard are the same mechanism.
+  whose first message is version *v* requires the stream to currently be
+  at revision *v − 2* — its next revision is *v − 1* — or `NoStream` when
+  *v* = 1. (Corrected in the green phase: the first mapping, "exact
+  revision v − 1", described the next revision, not the last existing
+  one the server compares against.) EventSauce's optimistic concurrency
+  and KurrentDB's expected-state guard are the same mechanism.
 - **No core retry.** `EventSourcedAggregateRootRepository::persistEvents`
   stamps headers and calls `persist()` once. Conflict handling is the
   repository's job: a `WrongExpectedVersionException` must surface as

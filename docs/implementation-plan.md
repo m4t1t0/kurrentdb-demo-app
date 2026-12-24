@@ -229,7 +229,8 @@ failing before step 5 begins.
 - The test file's docblock pins the contract: stream naming
   `<aggregate-root-type>-<id>`, headers in JSON metadata, payload as JSON
   data, 1-based versions ↔ 0-based revisions (batch at version *v* appends
-  against revision *v − 1*, or `NoStream` at *v* = 1), EventSauce event id
+  against revision *v − 2* (its next revision is *v − 1*), or `NoStream`
+  at *v* = 1), EventSauce event id
   = KurrentDB event id (idempotent retries), `WrongExpectedVersion` →
   `UnableToPersistMessages`, and the pagination cursor's offset IS the
   `$all` commit position (EventSauce `OffsetCursor` reused).
@@ -251,23 +252,62 @@ failing before step 5 begins.
 
 ## Step 5 — Adapter implementation
 
-- [ ] 5.1 `KurrentDbMessageRepository` implementing EventSauce's
+- [x] 5.1 `KurrentDbMessageRepository` implementing EventSauce's
       `MessageRepository` (all four methods).
-- [ ] 5.2 A message codec: headers to and from the KurrentDB event
+- [x] 5.2 A message codec: headers to and from the KurrentDB event
       metadata; the EventSauce event id passed as the KurrentDB event id.
-- [ ] 5.3 Stream naming from the aggregate root type and id.
-- [ ] 5.4 Expected-state mapping: version *v* appends against revision
-      *v − 1*, or `NoStream` when *v* = 1; `WrongExpectedVersionException`
+- [x] 5.3 Stream naming from the aggregate root type and id.
+- [x] 5.4 Expected-state mapping: version *v* appends against revision
+      *v − 2* (its next revision is *v − 1*), or `NoStream` when *v* = 1;
+      `WrongExpectedVersionException`
       becomes `UnableToPersistMessages`.
-- [ ] 5.5 Per-stream grouping for multi-aggregate `persist()`, in a
+- [x] 5.5 Per-stream grouping for multi-aggregate `persist()`, in a
       deterministic order; a failure names the streams already written.
-- [ ] 5.6 The pagination cursor — core's `OffsetCursor` wrapping the
+- [x] 5.6 The pagination cursor — core's `OffsetCursor` wrapping the
       commit position (a dedicated `PositionCursor` is the fallback if
       `$>` link pairing demands prepare-aware cursors) — with `$all`
       reading through a server-side filter.
-- [ ] 5.7 Service wiring in `config/services.yaml`: the client, the codec,
+- [x] 5.7 Service wiring in `config/services.yaml`: the client, the codec,
       the payload serializer, the adapter bound to `MessageRepository`.
-- [ ] 5.8 Step 4's suite green; `make stan` and `make rector` clean.
+- [x] 5.8 Step 4's suite green; `make stan` and `make rector` clean.
+
+### Step 5 notes (2026-12-24)
+
+**Green: 9 tests / 330 assertions.** PHPStan level max clean, Rector
+clean, `igor-php` worker-mode audit clean. Commits `f74bd98` + `0231a5e`.
+
+- **Contract correction (version mapping).** The server proved the first
+  mapping wrong with `WrongExpectedVersionException (current=0,
+  expected=1)`: KurrentDB's expected exact revision is the LAST EXISTING
+  revision, so a batch starting at version *v* needs revision *v − 2*
+  (next revision *v − 1*), not *v − 1* as ADR-0002 first said. ADR-0002
+  corrected in place with a note.
+- **`EventData::json()` takes metadata as an array** (it JSON-encodes
+  internally) — the adapter passes the header map directly.
+- **Stream prefixes are an explicit constructor map**
+  (`$streamPrefixes`: id class → prefix). `retrieveAll`/
+  `retrieveAllAfterVersion` receive only the id, so the prefix cannot
+  come from the id alone; the map is the single source for stream naming
+  and is wired in `config/services.yaml` (visible per ADR-0003). The
+  reverse lookup rehydrates `Message::aggregateRootId()` objects on read.
+- **The payload class travels in a dedicated metadata key**
+  (`__event_class`, public const) — the `EVENT_TYPE` header alone does
+  not resolve to an FQCN for hydration.
+- **Pagination resume semantics discovered against the live server**:
+  reading `$all` from `lastCommit + 1` is a server ERROR ("read past the
+  end of the stream") when that position is past the log end. The
+  cursor's offset is therefore the *next* position to process; the read
+  resumes from *offset − 1* (inclusive — always a valid position) and
+  skips events below the offset.
+- **The read `limit` counts scanned events, not returned ones**: with
+  `--run-projections=All` the log is flooded with `$`-events (the debug
+  run showed ~1 app event per ~530 positions), so the acceptance test
+  paginates with a generous page size (100) instead of walking page by
+  page. Relevant to step 8: the projection consumer will see the same
+  flood pattern on catch-up subscriptions.
+- Wiring smoke check: `bin/console lint:container` passes; the `.env`
+  default `KURRENTDB_URI` targets the harness's host port (2114) and is
+  overridden by compose inside the network.
 
 **Done when:** all adapter acceptance tests pass.
 
