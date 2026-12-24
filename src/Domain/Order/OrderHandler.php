@@ -24,6 +24,11 @@ final readonly class OrderHandler
         return $order->aggregateRootId();
     }
 
+    public function show(OrderId $orderId): Order
+    {
+        return $this->existing($orderId);
+    }
+
     public function pay(PayOrder $command): void
     {
         $order = $this->existing(OrderId::fromString($command->orderId));

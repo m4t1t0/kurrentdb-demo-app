@@ -31,6 +31,8 @@ services:
         arguments:
             $uri: '%env(KURRENTDB_URI)%'
 
+    Kurrent\KurrentClientInterface: '@Kurrent\Amphp\AmphpKurrentClient'
+
     App\KurrentDb\KurrentDbMessageRepository:
         arguments:
             $streamPrefixes:
