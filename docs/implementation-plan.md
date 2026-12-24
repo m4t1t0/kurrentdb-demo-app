@@ -205,20 +205,47 @@ All against the real KurrentDB in the harness. The class under test,
 `KurrentDbMessageRepository`, does not exist yet, so the suite is seen
 failing before step 5 begins.
 
-- [ ] 4.1 `persist()` of one aggregate's events creates one stream, with
+- [x] 4.1 `persist()` of one aggregate's events creates one stream, with
       revisions 0..n−1 and one event per message.
-- [ ] 4.2 Headers survive the round trip: event id, event type, time of
+- [x] 4.2 Headers survive the round trip: event id, event type, time of
       recording, aggregate root id, aggregate root type, aggregate version.
-- [ ] 4.3 Payloads are stored as JSON and deserialize back to the original
+- [x] 4.3 Payloads are stored as JSON and deserialize back to the original
       event objects.
-- [ ] 4.4 A `persist()` against a stale version throws
+- [x] 4.4 A `persist()` against a stale version throws
       `UnableToPersistMessages`.
-- [ ] 4.5 A `persist()` spanning two aggregates writes two streams.
-- [ ] 4.6 Re-persisting the same event id does not duplicate the event.
-- [ ] 4.7 `retrieveAll()` returns the aggregate's messages in order.
-- [ ] 4.8 `retrieveAllAfterVersion()` returns only later versions.
-- [ ] 4.9 `paginate()` yields only this application's events (no
+- [x] 4.5 A `persist()` spanning two aggregates writes two streams.
+- [x] 4.6 Re-persisting the same event id does not duplicate the event.
+- [x] 4.7 `retrieveAll()` returns the aggregate's messages in order.
+- [x] 4.8 `retrieveAllAfterVersion()` returns only later versions.
+- [x] 4.9 `paginate()` yields only this application's events (no
       `$`-prefixed streams) and resumes from a cursor.
+
+### Step 4 notes (2026-12-24)
+
+- Red run: 9 tests / 9 errors, all `Class "App\KurrentDb\KurrentDbMessageRepository"
+  not found` — the suite is seen failing before any implementation
+  (commit `726879d`). CI is red on main until step 5 turns the suite
+  green, which is the designed ATDD trail.
+- The test file's docblock pins the contract: stream naming
+  `<aggregate-root-type>-<id>`, headers in JSON metadata, payload as JSON
+  data, 1-based versions ↔ 0-based revisions (batch at version *v* appends
+  against revision *v − 1*, or `NoStream` at *v* = 1), EventSauce event id
+  = KurrentDB event id (idempotent retries), `WrongExpectedVersion` →
+  `UnableToPersistMessages`, and the pagination cursor's offset IS the
+  `$all` commit position (EventSauce `OffsetCursor` reused).
+- Fixtures live in `tests/KurrentDb/Fixtures/` (`OrderId`,
+  `OrderPlaced`, `OrderPaid` — public readonly properties, per ADR-0002
+  decision B).
+- Events carry **explicit `EVENT_ID` headers** in every fixture: the
+  idempotency test pins that the adapter must honor an existing header
+  rather than regenerate ids per call.
+- The header round-trip test also pins that `DefaultHeadersDecorator`
+  supplies only `EVENT_TYPE` + `TIME_OF_RECORDING` — `EVENT_ID` is the
+  storage layer's job (the adapter's), matching EventSauce's contract.
+- PHPStan's remaining findings are all cascades of the missing class
+  (18 `class.notFound`, 12 `method.nonObject` + fallouts); they clear with
+  step 5. Rector findings were real and applied: class-level `readonly`
+  for the fixtures (ADR-0005 wording made decisive on this point).
 
 **Done when:** the suite runs and fails only because the adapter is missing.
 
