@@ -34,4 +34,4 @@ services:
     App\KurrentDb\KurrentDbMessageRepository:
         arguments:
             $streamPrefixes:
-                # App\Domain\OrderId::class: 'order'  (registered in step 6)
+                App\Domain\Order\OrderId: 'order'
