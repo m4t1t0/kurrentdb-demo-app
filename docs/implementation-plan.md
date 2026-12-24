@@ -315,13 +315,46 @@ clean, `igor-php` worker-mode audit clean. Commits `f74bd98` + `0231a5e`.
 
 Built first, tested after (ADR-0005's scope).
 
-- [ ] 6.1 `Order` aggregate root with a UUID id.
-- [ ] 6.2 Events with public readonly properties: `OrderPlaced`,
+- [x] 6.1 `Order` aggregate root with a UUID id.
+- [x] 6.2 Events with public readonly properties: `OrderPlaced`,
       `OrderPaid`, `OrderShipped`, `OrderDelivered`.
-- [ ] 6.3 Commands and handlers; each command touches exactly one order.
-- [ ] 6.4 `EventSourcedAggregateRootRepository` wiring on the adapter.
-- [ ] 6.5 Tests: the aggregate's state transitions, and a replay from
+- [x] 6.3 Commands and handlers; each command touches exactly one order.
+- [x] 6.4 `EventSourcedAggregateRootRepository` wiring on the adapter.
+- [x] 6.5 Tests: the aggregate's state transitions, and a replay from
       KurrentDB equal to the original state.
+
+### Step 6 notes (2026-12-24)
+
+**Green: 23 tests / 562 assertions** (11 adapter + 12 domain: 7 pure
+transition/reconstitution + 5 wire replay). PHPStan max, Rector, igor,
+and `lint:container` all clean.
+
+- **The adapter gained a contract item the domain forced out**:
+  EventSauce's `reconstituteFromEvents()` seeds the replayed aggregate's
+  version from `retrieveAll()`'s generator RETURN — which the adapter
+  left null, so every reload-then-mutate would have appended with
+  `NoStream` against a non-empty stream and failed. The adapter now
+  returns the last aggregate version from both retrieve generators, with
+  two new acceptance tests pinning it.
+- Domain layout `src/Domain/Order/`: `Order` (aggregate,
+  `@implements AggregateRoot<OrderId>`), `OrderId` (UUID wire form,
+  `generate()` reuses the client's v4 generator), the four events with
+  public readonly properties, `OrderStatus` enum
+  (draft→placed→paid→shipped→delivered), `InvalidOrderTransition`
+  (DomainException → HTTP 422), four commands, `OrderHandler`
+  (application service; one command = one order), and `OrderRepository`
+  (typed `EventSourcedAggregateRootRepository` subclass over the adapter).
+- **Unknown orders are `OrderNotFound`, not InvalidOrderTransition**:
+  EventSauce reconstitutes an empty stream as a version-0 draft instead
+  of failing; the handler uses version 0 as the not-found discriminator
+  (`OrderNotFound` → HTTP 404, distinct from the 422 transition guard).
+  Pinned by a wire test.
+- Stream prefixes are wired in `config/services.yaml`
+  (`App\Domain\Order\OrderId: 'order'`).
+- Rector note: its DEAD_CODE set removes the aggregate's dynamically
+  dispatched `apply*` methods (static call-graph blindness) — skipped for
+  `Order.php` with the reason in `rector.php`, and PHPStan ignores carry
+  the same explanation at the methods.
 
 **Done when:** an order can be placed, paid, shipped and delivered, and
 replayed from its stream.
