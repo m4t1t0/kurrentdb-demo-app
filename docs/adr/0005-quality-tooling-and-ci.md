@@ -36,8 +36,9 @@ like any other first-party file. No Generated-stub carve-out is needed
    CHOSEN.
 2. **Upstream's `ReadOnlyClassRector` skip** — N/A here: it exists to
    protect frozen value objects (upstream CODING_STANDARDS rule 4); this
-   repo freezes nothing. Per-property promotion is still the style for
-   this repo's own value objects.
+   repo freezes nothing, so class-level `readonly` is accepted (Rector
+   applied it to the test fixtures in step 4). Upstream's per-property
+   promotion style governs frozen VOs, not this repo.
 3. **No Rector** — REJECTED: the owner named it explicitly as part of
    "like the other project".
 
