@@ -14,6 +14,20 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  */
 final class OrderApiTest extends WebTestCase
 {
+    protected function setUp(): void
+    {
+        // GET /orders serves the read model: its tables must exist before
+        // the API tests run (self-healing for standalone runs; CI also
+        // applies the migrations as a workflow step). Explicit test env —
+        // grandchildren do not inherit PHPUnit's <server> env.
+        $migrate = new \Symfony\Component\Process\Process(
+            ['php', 'bin/console', 'doctrine:migrations:migrate', '--no-interaction'],
+            '/app',
+        );
+        $migrate->setEnv(['APP_ENV' => 'test', 'APP_DEBUG' => '0']);
+        $migrate->mustRun();
+    }
+
     /**
      * Decodes the current response as a JSON object body.
      *

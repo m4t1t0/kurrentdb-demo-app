@@ -40,7 +40,7 @@ test:
 
 stan:
 	$(APP) php bin/console cache:clear --env=dev --quiet
-	$(APP) vendor/bin/phpstan analyse --no-progress
+	$(APP) vendor/bin/phpstan analyse --no-progress --memory-limit=512M
 
 ## rector: Rector dry-run — the architecture validator (any diff = a finding)
 rector:
