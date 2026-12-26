@@ -409,16 +409,58 @@ harness.
 
 ## Step 8 — Read model and projection consumer
 
-- [ ] 8.1 Decide the projection's subscription scope and record it in
+- [x] 8.1 Decide the projection's subscription scope and record it in
       ADR-0004: `$all` with a stream-prefix filter (recommended), or one
       subscription per order stream.
-- [ ] 8.2 Doctrine entity and migration for the order summary table.
-- [ ] 8.3 The consumer as a console command with its own client, running
+- [x] 8.2 Doctrine entity and migration for the order summary table.
+- [x] 8.3 The consumer as a console command with its own client, running
       the catch-up subscription and upserting the read model by event id.
-- [ ] 8.4 SIGTERM handling: stop the subscription from inside its loop,
+- [x] 8.4 SIGTERM handling: stop the subscription from inside its loop,
       then close the client.
-- [ ] 8.5 Tests: events appended after the consumer starts appear in the
+- [x] 8.5 Tests: events appended after the consumer starts appear in the
       read model; the SIGTERM path exits cleanly.
+
+### Step 8 notes (2026-12-26)
+
+**Green: 31 tests / 1812 assertions.** All gates clean (PHPStan max,
+Rector, igor, `lint:container`).
+
+- **Subscription scope DECIDED (ADR-0004)**: one `$all` catch-up
+  subscription, server-side stream-prefix filter `order`. Recorded in the
+  ADR; the command implements it.
+- **The consumer has a persisted CHECKPOINT** (`projection_checkpoints`
+  table, one row per projection): the `$all` commit position of the last
+  processed event, written in the SAME Doctrine flush as the read-model
+  change. First boot replays from the log start; every later boot resumes
+  from the checkpoint (inclusive anchor — the re-delivered event is
+  harmless, the state function is idempotent). This was forced by
+  measurement: a from-start replay against the `$`-flood is far too slow
+  to reach current events within the test window.
+- **Event types on the wire were the inflected FQCN**
+  (`app.domain.order.order_placed`): EventSauce's default decorator
+  derives `EVENT_TYPE` from the payload class. Fixed by wiring an
+  `ExplicitlyMappedClassNameInflector` (`order`, `order_placed`, …) into
+  the order repository — passed to BOTH the repository (aggregate type)
+  AND an explicit `DefaultHeadersDecorator` (event type): the repository's
+  implicit default decorator builds its own stock inflector and ignores
+  the custom one. The projector now decodes events through the EventSauce
+  codec (`__event_class` metadata + hydrator) and matches event OBJECTS,
+  not wire keys.
+- **The live-write test subscribes with `fromEnd: true`**: a from-start
+  replay starves a delayed write fiber (the pump drains the buffered
+  backlog continuously and the timer never fires). History replay is
+  covered by the consumer test.
+- **The consumer child runs with explicit `APP_ENV=test`**:
+  PHPUnit's `<server>` env does NOT propagate to grandchildren, so the
+  child booted `.env`'s dev environment and wrote rows into the `app`
+  database while the test read `app_test` (empty). Both Process children
+  (migration + consumer) get `setEnv(['APP_ENV' => 'test', ...])`.
+  `docker/initdb/01-app-test.sql` creates the test read model at first
+  postgres initialization; `make migrate` covers the dev database.
+- `GET /orders` now serves the read model (id, status, total, version).
+- The command types the client CONCRETELY (AmphpKurrentClient): it needs
+  the `CatchupSubscribable` capability and `close()`, neither of which is
+  on the frozen interface.
 
 **Done when:** `GET /orders` reflects appended events without a restart of
 the web worker.
