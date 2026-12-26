@@ -32,7 +32,8 @@
         "phpunit/phpunit": "^13.5",
         "rector/rector": "^2.9",
         "symfony/browser-kit": "8.2.*",
-        "symfony/css-selector": "8.2.*"
+        "symfony/css-selector": "8.2.*",
+        "symfony/process": "8.2.*"
     },
     "config": {
         "allow-plugins": {

@@ -56,7 +56,10 @@ services:
     volumes:
       # Postgres 18 changed its layout: mount /var/lib/postgresql (not
       # .../data) so pg_upgrade stays possible across image upgrades
-      # (docker-library/postgres#37)
+      # (docker-library/postgres#37). initdb scripts only run on FIRST
+      # initialization of the volume (docker/initdb creates the app_test
+      # read-model database the test environment uses)
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
       - database_data:/var/lib/postgresql
 
 volumes:

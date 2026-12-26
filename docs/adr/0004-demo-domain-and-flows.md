@@ -66,10 +66,12 @@ on PHP 8.5. The FrankenPHP base image does NOT ship the PostgreSQL driver
 — the app image installs it via `install-php-extensions pdo_pgsql`
 (verified working).
 
-## Open point
+## Decided (2026-12-26, closing the open point)
 
-**Projection scope of the subscription.** Subscribing to `$all` with a
-stream-prefix filter is one subscription for every order (the realistic
-projection shape); subscribing per order stream is simpler but needs a
-subscription per order. Recommended: `$all` with a filter — decided when
-the consumer is built, recorded here.
+**Projection scope of the subscription: one `$all` catch-up subscription
+with a server-side stream-prefix filter (`order`), DECIDED.** One
+subscription covers every order — the realistic projection shape; per-
+order subscriptions would need one subscription per order and defeat the
+catch-up model. The prefix `order` matches the `order-<uuid>` stream
+naming; `$`-prefixed system streams never match it. Recorded from the
+consumer build: `app:project:orders` (plan step 8).

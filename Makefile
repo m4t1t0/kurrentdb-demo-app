@@ -51,6 +51,10 @@ rector:
 igor:
 	$(APP) vendor/bin/igor-php .
 
+## migrate: apply Doctrine migrations to the read-model database
+migrate:
+	$(APP) php bin/console doctrine:migrations:migrate --no-interaction
+
 c:
 	$(APP) php bin/console $(CMD)
 
