@@ -1,0 +1,68 @@
+{
+  "skills": {
+    "acceptance-test-first": {
+      "commit": "8ce1e0ca836a1612a58ea5d6721636b7f52a7eb2",
+      "computedHash": "79a227e293cbc46e42c520f0c269d4e02dfcaa39b125f9108272390f2142d87d",
+      "skillPath": ".agents/skills/acceptance-test-first/SKILL.md",
+      "source": "m4t1t0/agent-harness",
+      "sourceType": "github"
+    },
+    "adversarial-reviewer": {
+      "commit": "8ce1e0ca836a1612a58ea5d6721636b7f52a7eb2",
+      "computedHash": "2954875927d79240a265f5bc2e37bc0a7a898f2e6e7acb6f857fe202f2c7e8e4",
+      "skillPath": ".agents/skills/adversarial-reviewer/SKILL.md",
+      "source": "m4t1t0/agent-harness",
+      "sourceType": "github"
+    },
+    "code-review": {
+      "commit": "8ce1e0ca836a1612a58ea5d6721636b7f52a7eb2",
+      "computedHash": "9f66c335fbfbe940a1c283d82afc39ce89c506a418533b82008089aa686822e2",
+      "skillPath": ".agents/skills/code-review/SKILL.md",
+      "source": "m4t1t0/agent-harness",
+      "sourceType": "github"
+    },
+    "diagnosing-bugs": {
+      "commit": "8ce1e0ca836a1612a58ea5d6721636b7f52a7eb2",
+      "computedHash": "8a8f7153155015a391892d2929e4bba4696a7b57c2b56db1e8863399ad7b762a",
+      "skillPath": ".agents/skills/diagnosing-bugs/SKILL.md",
+      "source": "m4t1t0/agent-harness",
+      "sourceType": "github"
+    },
+    "domain-modeling": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "e528181cc3ef908ba6267c47ec9877d4ac904fa5e74e7fdd106d4b067a687116",
+      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "grill-with-docs": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8",
+      "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "grilling": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "d5a97de4772ce8bd340be2870235fe94a0c97ec19cfb33f1d9459d59a9dbbd40",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "port-spike": {
+      "commit": "8ce1e0ca836a1612a58ea5d6721636b7f52a7eb2",
+      "computedHash": "7ee56a69182dbada96e08b150500c7da02b56b4aa44db663647bdee2785016f2",
+      "skillPath": ".agents/skills/port-spike/SKILL.md",
+      "source": "m4t1t0/agent-harness",
+      "sourceType": "github"
+    },
+    "wire-debug": {
+      "commit": "8ce1e0ca836a1612a58ea5d6721636b7f52a7eb2",
+      "computedHash": "526627673d03c2429f080dcedd8ccff39c6bb3c6b0203e5a4c6530505a6b7daa",
+      "skillPath": ".agents/skills/wire-debug/SKILL.md",
+      "source": "m4t1t0/agent-harness",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
