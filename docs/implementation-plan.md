@@ -504,6 +504,12 @@ client, plus a mixed burst (list + write + pay + read), all green —
   transport error). Not masked by a retry — the client contract leaves
   retry policy to the caller (upstream ADR-0005); recorded here for the
   demo's README (step 10).
+- **The worker test caught a real CI gap**: fresh CI volumes migrated
+  only the test database (`app_test`), while the worker serves the dev
+  `app` database — `GET /orders` 500'd through the worker in CI (and
+  passed locally only because `make migrate` had run long ago). CI now
+  migrates BOTH databases; this is precisely the class of
+  deployment-vs-test mismatch the worker-level tests exist to catch.
 
 **Done when:** the tests pass, or the fallback is applied and recorded.
 
