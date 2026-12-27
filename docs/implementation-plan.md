@@ -515,13 +515,42 @@ client, plus a mixed burst (list + write + pay + read), all green —
 
 ## Step 10 — Documentation
 
-- [ ] 10.1 README: what the demo shows, how to run it, how it is wired,
+- [x] 10.1 README: what the demo shows, how to run it, how it is wired,
       and the non-atomic multi-aggregate `persist()` warning in a visible
       place.
-- [ ] 10.2 `GLOSSARY.md` for this repo's language.
-- [ ] 10.3 `AGENTS.md` mapping the repo, in the client repo's style.
-- [ ] 10.4 Bring every ADR up to date with what the build found (the
+- [x] 10.2 `GLOSSARY.md` for this repo's language.
+- [x] 10.3 `AGENTS.md` mapping the repo, in the client repo's style.
+- [x] 10.4 Bring every ADR up to date with what the build found (the
       notes from step 0, ADR-0003, ADR-0004, ADR-0005).
+
+### Step 10 notes (2026-12-27)
+
+- **README** rewritten: what the demo shows (the adapter, the worker, the
+  consumer, the quality bar), a copy-paste run guide over the real HTTP
+  surface, the wiring diagram, the error semantics, the non-atomic
+  multi-aggregate warning in a ⚠ section of its own, plus the cold-start
+  503 note. Documentation map links plan, ADRs, glossary, AGENTS.md and
+  the upstream client repo.
+- **GLOSSARY.md** created (single bounded context, per the
+  domain-modeling format): the domain language (Order, Order Lifecycle,
+  Invalid Transition vs Unknown Order — the 404/422 pair —, Order Event,
+  Command), the storage language (Order Stream, Aggregate Version vs
+  Stream Revision — the off-by-one trap —, Concurrency Conflict), the
+  projection language (Read Model, Projection Consumer, Checkpoint,
+  Projection Flood) and the process language (Web Worker, Worker Reuse).
+  Implementation details deliberately excluded; client-side terms are
+  cross-referenced to the upstream glossary, not redefined.
+- **AGENTS.md** extended (the skeleton ships a generic Symfony guide):
+  the two KurrentDB roles, the adapter's contract summary, event-type
+  naming rules (the double-inflector trap), and the harness rules
+  (restart-after-cache-clear, child env, two read-model databases, the
+  flood, the cold-start 503).
+- **ADR housekeeping**: all five ADRs already carry their accepted
+  statuses and Verified/step-0 sections; the build findings landed in
+  ADR-0002 (serialization, cursor, event-id passthrough), ADR-0003
+  (worker topology verification), ADR-0004 (subscription scope decided)
+  and ADR-0005 (readonly style) as they were discovered — nothing left to
+  backfill.
 
 **Done when:** a new reader can run the demo from the README alone.
 

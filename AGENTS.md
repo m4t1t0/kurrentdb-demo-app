@@ -123,3 +123,68 @@ The application can tell what exists:
 - the source and the docblocks in `vendor/`;
 - https://symfony.com/doc/current/, switched to the version of `composer.json`
   when it differs.
+
+## This repo's additions (kurrentdb-demo-app specifics)
+
+The sections above are the generic Symfony guidance the skeleton ships.
+What follows is what makes THIS repo what it is. The project language is
+in `GLOSSARY.md`; the five decisions are in `docs/adr/`; the build story
+is in `docs/implementation-plan.md`.
+
+### The two KurrentDB roles
+
+- **Web workers** (FrankenPHP worker mode, `APP_ENV=dev` via
+  `compose.override.yaml`) hold ONE `AmphpKurrentClient` per worker,
+  created on first use and reused across requests. Never create a client
+  per request; never hold a subscription in a web worker.
+- **The projection consumer** (`php bin/console app:project:orders`) is a
+  separate process with its own client and its own checkpoint. SIGTERM:
+  call the subscription's `stop()` from inside the loop, then `close()`
+  after the loop ends — never `close()` inside a consumption loop.
+
+### The adapter's contract
+
+`App\KurrentDb\KurrentDbMessageRepository` is the centerpiece. Its
+contract lives in its docblock and is pinned by
+`tests/KurrentDb/KurrentDbMessageRepositoryTest.php`:
+
+- one stream per aggregate: `order-<uuid>`, prefix from the
+  `$streamPrefixes` map in `config/services.yaml` (id class → prefix);
+- EventSauce headers travel as JSON metadata, payloads as JSON data;
+- versions are 1-based (EventSauce), revisions 0-based (KurrentDB): a
+  batch starting at version v requires the stream at revision v − 2, or
+  `NoStream` at v = 1;
+- the EventSauce event id IS the KurrentDB event id (server dedupe makes
+  retries idempotent — never regenerate ids per retry);
+- `persist()` spanning several aggregates appends per stream and is NOT
+  atomic across streams; the app only writes one aggregate per command.
+
+### Event-type naming
+
+Event types on the wire are short (`order_placed`, …) via the
+`ExplicitlyMappedClassNameInflector` in `OrderRepository::inflector()`.
+The mapped inflector must be passed to BOTH the repository (aggregate
+type headers) AND an explicit `DefaultHeadersDecorator` (event type
+headers) — the repository's implicit default decorator builds its own
+stock inflector and ignores the custom one. The projector matches event
+OBJECTS (decoded via `__event_class` metadata), never wire JSON keys
+(those are snake_cased).
+
+### Harness rules
+
+- `make stan` and `make igor` clear the dev cache: they restart the app
+  container afterwards, because the running worker keeps referencing
+  generated container files the clear deletes. If you see "No routes
+  found" for existing routes or missing `*Service.php` errors from the
+  worker, restart it (`docker compose restart app`).
+- Process children do NOT inherit PHPUnit's `<server>` env: pass
+  `APP_ENV=test` explicitly (as the projection and API tests do).
+- Two read-model databases are in play: the worker serves dev (`app`),
+  the tests run in the test environment (`app_test`,
+  `docker/initdb/01-app-test.sql`). CI migrates both.
+- The projection flood: `$all` carries ~530 system-event positions per
+  application event in this harness. Every `$all` read is filtered; never
+  replay from the log start without the checkpoint.
+- The first request after a worker restart may fail transiently (the
+  client contract leaves retry policy to the caller). The demo does not
+  retry.
