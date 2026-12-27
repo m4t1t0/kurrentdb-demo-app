@@ -84,9 +84,13 @@ jobs:
         run: timeout 90 sh -c 'until curl -fs http://localhost:2114/health/live; do sleep 2; done'
 
       # the read-model tables must exist before the tests touch
-      # GET /orders and the projection consumer (test env → app_test)
+      # GET /orders and the projection consumer. TWO databases are in
+      # play: the worker serves dev (app) and the tests run in the test
+      # environment (app_test) — fresh CI volumes need both migrated.
       - name: Apply the read-model migrations
-        run: docker compose exec -T app sh -c 'APP_ENV=test php bin/console doctrine:migrations:migrate --no-interaction'
+        run: |
+          docker compose exec -T app php bin/console doctrine:migrations:migrate --no-interaction
+          docker compose exec -T app sh -c 'APP_ENV=test php bin/console doctrine:migrations:migrate --no-interaction'
 
       # NOTE: the suite is empty at this stage (acceptance-test-first: the
       # adapter tests land in plan step 4 and will be seen failing there,
