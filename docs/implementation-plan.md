@@ -467,12 +467,43 @@ the web worker.
 
 ## Step 9 — Worker-mode acceptance tests (ADR-0003)
 
-- [ ] 9.1 One client reused across many requests inside a single FrankenPHP
+- [x] 9.1 One client reused across many requests inside a single FrankenPHP
       worker.
-- [ ] 9.2 A clean worker shutdown that closes the client; find the
+- [x] 9.2 A clean worker shutdown that closes the client; find the
       shutdown hook the installed Runtime offers, or register one.
-- [ ] 9.3 If 9.1 or 9.2 fails: switch to one client per request, record it
+- [x] 9.3 If 9.1 or 9.2 fails: switch to one client per request, record it
       in ADR-0003, and report the finding to the client repo.
+
+### Step 9 notes (2026-12-27)
+
+**Verdict: the shared-client design HOLDS — no fallback needed.**
+`tests/WorkerMode/WorkerModeTest.php` goes through the REAL FrankenPHP
+worker over HTTP (Symfony's test client would bypass the worker and test
+nothing): 20 place+replay-read pairs through the shared worker-scoped
+client, plus a mixed burst (list + write + pay + read), all green —
+**33 tests / 2354 assertions** total, all gates clean.
+
+- The test uses PHP streams against `localhost:80` inside the container
+  (curl is not part of the runtime image) and PHP 8.5's
+  `http_get_last_response_headers()` (the local `$http_response_header`
+  is deprecated in 8.5, and the PHPUnit bridge fails first-party
+  deprecations).
+- **9.2's conclusion** (already verified at step 0): symfony/runtime 8.2's
+  `FrankenPhpWorkerRunner` offers NO app-level shutdown hook — web-worker
+  shutdown is process death, acceptable because web workers hold no
+  subscriptions (ADR-0003's topology). The deterministic close() path IS
+  tested on the consumer side (step 8's SIGTERM test: subscription
+  stop() → client close() → exit 0).
+- **Harness lesson: restarting the app worker after `cache:clear` is
+  mandatory** — the long-lived worker keeps referencing generated
+  container files that the clear deletes (symptoms: "No routes found" for
+  existing routes, missing `*Service.php` in var/cache). `make stan` and
+  `make igor` now restart the app container after their dev-cache clears.
+- **Cold-start observation**: the first request after a worker restart
+  failed once with 503 (the adapter wrapped a transient KurrentDB
+  transport error). Not masked by a retry — the client contract leaves
+  retry policy to the caller (upstream ADR-0005); recorded here for the
+  demo's README (step 10).
 
 **Done when:** the tests pass, or the fallback is applied and recorded.
 

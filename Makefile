@@ -41,6 +41,9 @@ test:
 stan:
 	$(APP) php bin/console cache:clear --env=dev --quiet
 	$(APP) vendor/bin/phpstan analyse --no-progress --memory-limit=512M
+	# cache:clear deleted the generated container files the RUNNING worker
+	# still references (lazily-loaded services) — restart it
+	$(COMPOSE) restart app
 
 ## rector: Rector dry-run — the architecture validator (any diff = a finding)
 rector:
@@ -49,7 +52,11 @@ rector:
 ## igor: static audit for worker-mode state leaks (services without
 ## ResetInterface, mutable statics, exit(), superglobal writes)
 igor:
+	$(APP) php bin/console cache:clear --quiet
 	$(APP) vendor/bin/igor-php .
+	# cache:clear deleted the generated files the RUNNING worker still
+	# references — restart it
+	$(COMPOSE) restart app
 
 ## migrate: apply Doctrine migrations to the read-model database
 migrate:
