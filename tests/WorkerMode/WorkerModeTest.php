@@ -77,10 +77,32 @@ final class WorkerModeTest extends TestCase
      * One HTTP request against the worker; returns [statusCode, decoded
      * body]. Uses PHP streams — curl is not part of the runtime image.
      *
+     * One retry on 503: KurrentDB closes idle pooled connections with a
+     * GOAWAY (~70s idle in the harness) and the client's next exchange on
+     * the dead socket fails — a caller-side retry is the contract's
+     * sanctioned remedy (upstream kurrentdb-php ADR-0005). Reported
+     * upstream: draft in docs/upstream/goaway-idle-connections.md.
+     *
      * @param array<string, float|int|string> $json
      * @return array{0: int, 1: array<string, mixed>}
      */
     private static function http(string $method, string $path, ?array $json = null): array
+    {
+        [$status, $body] = self::httpOnce($method, $path, $json);
+        if ($status === 503) {
+            // the idle-connection GOAWAY race: the second exchange lands on
+            // a fresh pooled connection
+            [$status, $body] = self::httpOnce($method, $path, $json);
+        }
+
+        return [$status, $body];
+    }
+
+    /**
+     * @param array<string, float|int|string> $json
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private static function httpOnce(string $method, string $path, ?array $json = null): array
     {
         $context = \stream_context_create(['http' => [
             'method' => $method,

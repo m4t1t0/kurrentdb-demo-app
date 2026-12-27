@@ -499,11 +499,17 @@ client, plus a mixed burst (list + write + pay + read), all green —
   container files that the clear deletes (symptoms: "No routes found" for
   existing routes, missing `*Service.php` in var/cache). `make stan` and
   `make igor` now restart the app container after their dev-cache clears.
-- **Cold-start observation**: the first request after a worker restart
-  failed once with 503 (the adapter wrapped a transient KurrentDB
-  transport error). Not masked by a retry — the client contract leaves
-  retry policy to the caller (upstream ADR-0005); recorded here for the
-  demo's README (step 10).
+- **Cold-start 503 — DIAGNOSED and worked around** (was an intermittent
+  suite-killer): after ~60–70s idle, KurrentDB closes the pooled HTTP/2
+  connection with a **GOAWAY** (error code 2, empty message); the
+  client's next exchange reuses the dead pooled socket and fails
+  (`SocketException: Received GOAWAY` → `ServiceUnavailableException` →
+  the mapper's 503). The second exchange succeeds on a fresh connection.
+  The worker test retries ONCE on 503 — the caller-side retry the client
+  contract sanctions — with the reason and the upstream issue draft
+  (`docs/upstream/goaway-idle-connections.md`) linked in the test
+  docblock. **The draft is NOT posted**: it goes out under the owner's
+  name and needs their approval (repo rule).
 - **The worker test caught a real CI gap**: fresh CI volumes migrated
   only the test database (`app_test`), while the worker serves the dev
   `app` database — `GET /orders` 500'd through the worker in CI (and
