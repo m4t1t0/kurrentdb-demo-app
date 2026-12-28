@@ -75,13 +75,18 @@ reset:
 	$(COMPOSE) up -d
 
 ## wipe: recreate only KurrentDB with a fresh empty database; postgres
-## keeps its volume (use `make reset` for both).
+## keeps its volume (use `make reset` for both). The app worker restarts
+## with it: its pooled KurrentDB connections died with the old container.
+## The consumer's checkpoint and read-model rows are NOT touched — after
+## a wipe, clear them in postgres (see the step-11 note in the plan) or
+## the consumer would resume from a checkpoint ahead of the fresh log.
 wipe:
 	$(COMPOSE) up -d --force-recreate --renew-anon-volumes kurrentdb
 	@ok=0; for i in $$(seq 1 60); do \
 		[ "$$(curl -s -o /dev/null -w "%{http_code}" http://localhost:2114/health/live 2>/dev/null)" = "204" ] && ok=1 && break; sleep 1; done; \
 	[ "$$ok" = "1" ] || (echo "kurrentdb did not become healthy on localhost:2114 within 60s" && exit 1)
 	@echo "kurrentdb recreated with an empty database"
+	$(COMPOSE) restart app
 
 logs:
 	$(COMPOSE) logs -f app
