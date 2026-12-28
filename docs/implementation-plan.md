@@ -562,11 +562,30 @@ client, plus a mixed burst (list + write + pay + read), all green —
 
 ## Step 11 — Finish
 
-- [ ] 11.1 Push the client repo's two local commits (the demo-repo rename
+- [x] 11.1 Push the client repo's two local commits (the demo-repo rename
       and the scope amendment), if the owner has not done so.
-- [ ] 11.2 Link this repo from the client repo's README and quickstart
+- [x] 11.2 Link this repo from the client repo's README and quickstart
       section.
-- [ ] 11.3 Tag `v1.0.0`.
+- [x] 11.3 Tag `v1.0.0`.
+
+### Step 11 notes (2026-12-28)
+
+- The client repo was already in sync (the earlier docs commits were
+  pushed; its recent commits are the owner's skill installations) —
+  11.1 required nothing.
+- The client repo's README gained a **"The consumer app"** subsection
+  under Quickstart demo pointing at
+  `github.com/m4t1t0/kurrentdb-demo-app`, and the product spec's
+  Test-project growth layers now record **Shipped: v1.0.0 on
+  2026-12-28** with the test/gate/CI summary (commit `7f855d7`).
+- This repo is tagged **`v1.0.0`** (annotated: the adapter, worker-mode
+  API, checkpointed projection consumer; 33 tests, all gates, CI on
+  KurrentDB latest + LTS).
+
+**The build is complete.** Final state: 33 tests / 2500+ assertions,
+PHPStan level max, Rector, igor worker-mode audit, container lint — all
+green locally and in CI on KurrentDB latest + LTS; the demo consumes the
+published `m4t1t0/kurrentdb-client` v1.0.0 from Packagist only.
 
 ## Out of scope (per the ADRs)
 
