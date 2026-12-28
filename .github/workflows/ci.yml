@@ -81,7 +81,7 @@ jobs:
         run: docker compose up -d
 
       - name: Wait for KurrentDB health
-        run: timeout 90 sh -c 'until curl -fs http://localhost:2114/health/live; do sleep 2; done'
+        run: timeout 90 sh -c 'until curl -fs http://localhost:2113/health/live; do sleep 2; done'
 
       # the read-model tables must exist before the tests touch
       # GET /orders and the projection consumer. TWO databases are in

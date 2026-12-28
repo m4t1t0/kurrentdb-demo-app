@@ -185,6 +185,12 @@ OBJECTS (decoded via `__event_class` metadata), never wire JSON keys
 - The projection flood: `$all` carries ~530 system-event positions per
   application event in this harness. Every `$all` read is filtered; never
   replay from the log start without the checkpoint.
+- Recreating the KurrentDB container (port change, `make wipe`, config
+  edits followed by `compose up`) RESETS THE LOG — the persisted
+  checkpoints then point past the fresh log's head and the consumer
+  silently skips every new event. Clear `projection_checkpoints` (and,
+  for a clean manual test, `order_summaries`) in both databases when the
+  log resets. `make wipe` does the KurrentDB part; postgres is manual.
 - The first request after a worker restart may fail transiently (the
   client contract leaves retry policy to the caller). The demo does not
   retry.

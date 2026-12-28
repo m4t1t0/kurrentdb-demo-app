@@ -29,9 +29,10 @@ services:
     # repo's harness uses; --run-projections=All also keeps the $-system
     # streams alive, which the adapter's $all filtering must handle.
     # KURRENTDB_IMAGE may be overridden by CI to test the previous LTS
-    # (upstream harness pattern). Host port 2114 (not 2113): the client
-    # repo's harness stack binds 2113; both stacks can run side by side.
-    # Inside the network the app still talks to kurrentdb:2113.
+    # (upstream harness pattern). Host port 2113: the kurrentdb-php client
+    # repo's harness stack (which used to occupy 2113) was removed on
+    # 2026-12-28, so the demo moved back to the canonical port. Inside
+    # the network the app talks to kurrentdb:2113 regardless.
     image: ${KURRENTDB_IMAGE:-kurrentplatform/kurrentdb@sha256:3be282a8ecab408c73a656acb634e85edfb72e5b0355781aaee94192f168666d}
     platform: linux/amd64
     command: >-
@@ -39,7 +40,7 @@ services:
       --run-projections=All
       --advertise-host-to-client-as=kurrentdb
     ports:
-      - "127.0.0.1:2114:2113"
+      - "127.0.0.1:2113:2113"
 
   database:
     image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5

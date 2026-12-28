@@ -83,8 +83,8 @@ reset:
 wipe:
 	$(COMPOSE) up -d --force-recreate --renew-anon-volumes kurrentdb
 	@ok=0; for i in $$(seq 1 60); do \
-		[ "$$(curl -s -o /dev/null -w "%{http_code}" http://localhost:2114/health/live 2>/dev/null)" = "204" ] && ok=1 && break; sleep 1; done; \
-	[ "$$ok" = "1" ] || (echo "kurrentdb did not become healthy on localhost:2114 within 60s" && exit 1)
+		[ "$$(curl -s -o /dev/null -w "%{http_code}" http://localhost:2113/health/live 2>/dev/null)" = "204" ] && ok=1 && break; sleep 1; done; \
+	[ "$$ok" = "1" ] || (echo "kurrentdb did not become healthy on localhost:2113 within 60s" && exit 1)
 	@echo "kurrentdb recreated with an empty database"
 	$(COMPOSE) restart app
 
